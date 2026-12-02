@@ -72,17 +72,17 @@ func main() {
 		esNode = kingpin.Flag("es.node",
 			"Node's name of which metrics should be exposed.").
 			Default("_local").String()
+		tasksActions = kingpin.Flag("tasks.actions",
+			"Filter on task actions. Used in same way as Task API actions param").
+			Default("indices:*").String()
 		esExportIndices = kingpin.Flag("es.indices",
 			"Export stats for indices in the cluster.").
-			Default("false").Bool()
-		esExportIndicesSettings = kingpin.Flag("es.indices_settings",
-			"Export stats for settings of all indices of the cluster.").
 			Default("false").Bool()
 		esExportIndicesMappings = kingpin.Flag("es.indices_mappings",
 			"Export stats for mappings of all indices of the cluster.").
 			Default("false").Bool()
 		esExportIndexAliases = kingpin.Flag("es.aliases",
-			"Export informational alias metrics.").
+			"Export informational alias metrics (requires --es.indices or --es.shards to be enabled).").
 			Default("true").Bool()
 		esExportShards = kingpin.Flag("es.shards",
 			"Export stats for shards in the cluster (implies --es.indices).").
@@ -151,7 +151,13 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, os.Kill)
 	defer cancel()
 
-	if *esURI != "" {
+	if *esURI == "" {
+		// Without es.uri no Elasticsearch collectors are registered, so
+		// /metrics only serves exporter and process metrics. Say so, as a
+		// missing or empty es.uri (e.g. an unset environment variable) is
+		// otherwise indistinguishable from a working setup in the logs.
+		logger.Info("es.uri is not set, running in multi-target mode only: /metrics exposes no Elasticsearch metrics, scrape clusters through /probe?target=<uri>")
+	} else {
 		esURL, err := url.Parse(*esURI)
 		if err != nil {
 			logger.Error("failed to parse es.uri", "err", err)
@@ -209,6 +215,7 @@ func main() {
 			collector.WithElasticsearchURL(esURL),
 			collector.WithHTTPClient(httpClient),
 			collector.WithClusterInfoProvider(infoRetriever),
+			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
 		)
 		if err != nil {
 			logger.Error("failed to create Elasticsearch collector", "err", err)
@@ -220,26 +227,15 @@ func main() {
 		// cluster info retriever
 		clusterInfoRetriever := clusterinfo.New(logger, httpClient, esURL, *esClusterInfoInterval)
 
-		prometheus.MustRegister(collector.NewClusterHealth(logger, httpClient, esURL))
 		prometheus.MustRegister(collector.NewNodes(logger, httpClient, esURL, *esAllNodes, *esNode))
 
 		if *esExportIndices || *esExportShards {
-			sC := collector.NewShards(logger, httpClient, esURL)
-			prometheus.MustRegister(sC)
 			iC := collector.NewIndices(logger, httpClient, esURL, *esExportShards, *esExportIndexAliases)
 			prometheus.MustRegister(iC)
 			if registerErr := clusterInfoRetriever.RegisterConsumer(iC); registerErr != nil {
 				logger.Error("failed to register indices collector in cluster info")
 				os.Exit(1)
 			}
-			if registerErr := clusterInfoRetriever.RegisterConsumer(sC); registerErr != nil {
-				logger.Error("failed to register shards collector in cluster info")
-				os.Exit(1)
-			}
-		}
-
-		if *esExportIndicesSettings {
-			prometheus.MustRegister(collector.NewIndicesSettings(logger, httpClient, esURL))
 		}
 
 		if *esExportIndicesMappings {
@@ -398,6 +394,7 @@ func main() {
 			collector.WithElasticsearchURL(targetURL),
 			collector.WithHTTPClient(probeClient),
 			collector.WithClusterInfoProvider(infoProvider),
+			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
 		)
 		if err != nil {
 			http.Error(w, "failed to create exporter", http.StatusInternalServerError)
@@ -405,16 +402,10 @@ func main() {
 		}
 		reg.MustRegister(exp)
 		// Basic additional collectors – reuse global CLI flags
-		reg.MustRegister(collector.NewClusterHealth(logger, probeClient, targetURL))
 		reg.MustRegister(collector.NewNodes(logger, probeClient, targetURL, *esAllNodes, *esNode))
 		if *esExportIndices || *esExportShards {
-			shardsC := collector.NewShards(logger, probeClient, targetURL)
 			indicesC := collector.NewIndices(logger, probeClient, targetURL, *esExportShards, *esExportIndexAliases)
-			reg.MustRegister(shardsC)
 			reg.MustRegister(indicesC)
-		}
-		if *esExportIndicesSettings {
-			reg.MustRegister(collector.NewIndicesSettings(logger, probeClient, targetURL))
 		}
 		if *esExportIndicesMappings {
 			reg.MustRegister(collector.NewIndicesMappings(logger, probeClient, targetURL))

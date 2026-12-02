@@ -143,6 +143,30 @@ elasticsearch_clustersettings_allocation_watermark_low_ratio 0.88
 `,
 		},
 		{
+			name: "persistent-watermark-decimal-percent",
+			file: "../fixtures/settings-persistent-watermark-decimal-percent.json",
+			want: `
+# HELP elasticsearch_clustersettings_stats_max_shards_per_node Current maximum number of shards per node setting.
+# TYPE elasticsearch_clustersettings_stats_max_shards_per_node gauge
+elasticsearch_clustersettings_stats_max_shards_per_node 1000
+# HELP elasticsearch_clustersettings_stats_shard_allocation_enabled Current mode of cluster wide shard routing allocation settings.
+# TYPE elasticsearch_clustersettings_stats_shard_allocation_enabled gauge
+elasticsearch_clustersettings_stats_shard_allocation_enabled 0
+# HELP elasticsearch_clustersettings_allocation_threshold_enabled Is disk allocation decider enabled.
+# TYPE elasticsearch_clustersettings_allocation_threshold_enabled gauge
+elasticsearch_clustersettings_allocation_threshold_enabled 1
+# HELP elasticsearch_clustersettings_allocation_watermark_flood_stage_ratio Flood stage watermark as a ratio.
+# TYPE elasticsearch_clustersettings_allocation_watermark_flood_stage_ratio gauge
+elasticsearch_clustersettings_allocation_watermark_flood_stage_ratio 0.975
+# HELP elasticsearch_clustersettings_allocation_watermark_high_ratio High watermark for disk usage as a ratio.
+# TYPE elasticsearch_clustersettings_allocation_watermark_high_ratio gauge
+elasticsearch_clustersettings_allocation_watermark_high_ratio 0.955
+# HELP elasticsearch_clustersettings_allocation_watermark_low_ratio Low watermark for disk usage as a ratio.
+# TYPE elasticsearch_clustersettings_allocation_watermark_low_ratio gauge
+elasticsearch_clustersettings_allocation_watermark_low_ratio 0.925
+`,
+		},
+		{
 			name: "persistent-watermark-uppercase-bytes",
 			file: "../fixtures/settings-persistent-watermark-uppercase-bytes.json",
 			want: `
@@ -186,7 +210,7 @@ elasticsearch_clustersettings_allocation_watermark_low_bytes 2.147483648e+10
 				t.Fatal(err)
 			}
 
-			c, err := NewClusterSettings(promslog.NewNopLogger(), u, http.DefaultClient)
+			c, err := NewClusterSettings(collectorConfig{logger: promslog.NewNopLogger(), u: u, hc: http.DefaultClient})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -301,7 +325,7 @@ elasticsearch_clustersettings_allocation_threshold_enabled 0
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, err := NewClusterSettings(promslog.NewNopLogger(), u, ts.Client())
+			c, err := NewClusterSettings(collectorConfig{logger: promslog.NewNopLogger(), u: u, hc: ts.Client()})
 			if err != nil {
 				t.Fatal(err)
 			}
