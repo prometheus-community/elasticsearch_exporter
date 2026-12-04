@@ -22,11 +22,11 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/grafana/regexp"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -47,23 +47,7 @@ var (
 	threadNameRe = regexp.MustCompile(`\[([^\]]+)\]\[T#(\d+)\]$`)
 )
 
-// Globals because the collector interface does not take constructor args.
-var (
-	hotThreadsNodes    string
-	hotThreadsThreads  int
-	hotThreadsInterval time.Duration
-)
-
 func init() {
-	kingpin.Flag("collector.nodes_hot_threads.nodes",
-		"Nodes to sample hot threads on, as an Elasticsearch node specification (e.g. _local or _all).").
-		Default("_all").StringVar(&hotThreadsNodes)
-	kingpin.Flag("collector.nodes_hot_threads.threads",
-		"Number of hot threads to report per node.").
-		Default("3").IntVar(&hotThreadsThreads)
-	kingpin.Flag("collector.nodes_hot_threads.interval",
-		"Interval over which Elasticsearch samples thread CPU usage on each scrape.").
-		Default("500ms").DurationVar(&hotThreadsInterval)
 	registerCollector("nodes_hot_threads", defaultDisabled, NewNodesHotThreadsCollector)
 }
 
@@ -71,10 +55,14 @@ type NodesHotThreadsCollector struct {
 	logger *slog.Logger
 	hc     *http.Client
 	u      *url.URL
+	cfg    HotThreadsConfig
 }
 
-func NewNodesHotThreadsCollector(logger *slog.Logger, u *url.URL, hc *http.Client) (Collector, error) {
-	return &NodesHotThreadsCollector{logger: logger, hc: hc, u: u}, nil
+func NewNodesHotThreadsCollector(cfg collectorConfig) (Collector, error) {
+	if err := cfg.hotThreads.Validate(cfg.hc.Timeout); err != nil {
+		return nil, fmt.Errorf("invalid nodes_hot_threads options: %w", err)
+	}
+	return &NodesHotThreadsCollector{logger: cfg.logger, hc: cfg.hc, u: cfg.u, cfg: cfg.hotThreads}, nil
 }
 
 func (c *NodesHotThreadsCollector) Update(ctx context.Context, uc UpdateContext, ch chan<- prometheus.Metric) error {
@@ -83,11 +71,15 @@ func (c *NodesHotThreadsCollector) Update(ctx context.Context, uc UpdateContext,
 		return fmt.Errorf("failed to get cluster info: %w", err)
 	}
 
-	u := c.u.ResolveReference(&url.URL{Path: "_nodes/" + hotThreadsNodes + "/hot_threads"})
+	// Copy the base URL so a path prefix (e.g. a reverse proxy at /es) and
+	// query parameters (e.g. /probe auth_module options) are kept.
+	u := *c.u
+	u.Path = path.Join(u.Path, "_nodes", c.cfg.Nodes, "hot_threads")
+	u.RawPath = ""
 	q := u.Query()
 	q.Set("type", "cpu")
-	q.Set("threads", strconv.Itoa(hotThreadsThreads))
-	q.Set("interval", strconv.FormatInt(hotThreadsInterval.Milliseconds(), 10)+"ms")
+	q.Set("threads", strconv.Itoa(c.cfg.Threads))
+	q.Set("interval", strconv.FormatInt(c.cfg.Interval.Milliseconds(), 10)+"ms")
 	u.RawQuery = q.Encode()
 
 	var threads map[hotThreadKey]float64
@@ -177,4 +169,39 @@ func threadLabel(name string) (string, bool) {
 		return "", false
 	}
 	return m[1] + "[T#" + m[2] + "]", true
+}
+
+// HotThreadsConfig holds the options for the nodes_hot_threads collector.
+type HotThreadsConfig struct {
+	// Nodes is an Elasticsearch node specification, e.g. _local or _all.
+	Nodes string
+	// Threads is the number of hot threads to report per node.
+	Threads int
+	// Interval is the time over which Elasticsearch samples thread CPU usage.
+	Interval time.Duration
+}
+
+// DefaultHotThreadsConfig returns the options used when WithHotThreadsConfig
+// is not passed.
+func DefaultHotThreadsConfig() HotThreadsConfig {
+	return HotThreadsConfig{Nodes: "_all", Threads: 3, Interval: 500 * time.Millisecond}
+}
+
+// Validate checks the options against the HTTP client timeout. The sampling
+// interval is part of every request, so one at or above the timeout makes every
+// scrape fail. A zero timeout means no limit.
+func (c HotThreadsConfig) Validate(timeout time.Duration) error {
+	if c.Nodes == "" {
+		return errors.New("nodes must not be empty")
+	}
+	if c.Threads < 1 {
+		return fmt.Errorf("threads must be at least 1, got %d", c.Threads)
+	}
+	if c.Interval < time.Millisecond {
+		return fmt.Errorf("interval must be at least 1ms, got %s", c.Interval)
+	}
+	if timeout > 0 && c.Interval >= timeout {
+		return fmt.Errorf("interval %s must be shorter than the Elasticsearch timeout %s", c.Interval, timeout)
+	}
+	return nil
 }

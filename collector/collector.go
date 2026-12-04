@@ -45,6 +45,8 @@ type collectorConfig struct {
 	u      *url.URL
 	hc     *http.Client
 	tasks  TasksConfig
+
+	hotThreads HotThreadsConfig
 }
 
 type factoryFunc func(collectorConfig) (Collector, error)
@@ -103,7 +105,8 @@ type ElasticsearchCollector struct {
 	httpClient *http.Client
 	cluserInfo *cluster.InfoProvider
 
-	tasksConfig TasksConfig
+	tasksConfig      TasksConfig
+	hotThreadsConfig HotThreadsConfig
 }
 
 type Option func(*ElasticsearchCollector) error
@@ -111,8 +114,9 @@ type Option func(*ElasticsearchCollector) error
 // NewElasticsearchCollector creates a new ElasticsearchCollector
 func NewElasticsearchCollector(logger *slog.Logger, filters []string, options ...Option) (*ElasticsearchCollector, error) {
 	e := &ElasticsearchCollector{
-		logger:      logger,
-		tasksConfig: DefaultTasksConfig(),
+		logger:           logger,
+		tasksConfig:      DefaultTasksConfig(),
+		hotThreadsConfig: DefaultHotThreadsConfig(),
 	}
 	// Apply options to customize the collector
 	for _, o := range options {
@@ -146,6 +150,8 @@ func NewElasticsearchCollector(logger *slog.Logger, filters []string, options ..
 			u:      e.esURL,
 			hc:     e.httpClient,
 			tasks:  e.tasksConfig,
+
+			hotThreads: e.hotThreadsConfig,
 		})
 		if err != nil {
 			return nil, err
@@ -194,6 +200,13 @@ func DefaultTasksConfig() TasksConfig {
 func WithTasksConfig(c TasksConfig) Option {
 	return func(e *ElasticsearchCollector) error {
 		e.tasksConfig = c
+		return nil
+	}
+}
+
+func WithHotThreadsConfig(c HotThreadsConfig) Option {
+	return func(e *ElasticsearchCollector) error {
+		e.hotThreadsConfig = c
 		return nil
 	}
 }
