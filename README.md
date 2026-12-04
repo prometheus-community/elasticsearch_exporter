@@ -80,6 +80,7 @@ elasticsearch_exporter --help
 | collector.nodes_hot_threads.threads |        | Number of hot threads to report per node. | 3 |
 | collector.nodes_hot_threads.interval |       | Interval over which Elasticsearch samples thread CPU usage. | 500ms |
 | es.data_stream          |                       | If true, query state for Data Steams.                                                                                                                                                                                                                                                                                                                                                 | false |
+| collector.transform     |                       | If true, query stats for transforms.                                                                                                                                                                                                                                                                                                                                                  | false |
 | es.timeout              | 1.0.2                 | Timeout for trying to get stats from Elasticsearch. (ex: 20s)                                                                                                                                                                                                                                                                                                                         | 5s |
 | es.ca                   | 1.0.2                 | Path to PEM file that contains trusted Certificate Authorities for the Elasticsearch connection.                                                                                                                                                                                                                                                                                      | |
 | es.client-private-key   | 1.0.2                 | Path to PEM file that contains the private key for client auth when connecting to Elasticsearch.                                                                                                                                                                                                                                                                                      | |
@@ -121,6 +122,7 @@ collector.snapshots | `cluster:admin/snapshot/status` and `cluster:admin/reposit
 collector.slm | `manage_slm`
 collector.nodes_hot_threads | `cluster` `monitor` |
 es.data_stream | `monitor` or `manage` (per index or `*`) |
+collector.transform | `monitor_transform` |
 
 Further Information
 
