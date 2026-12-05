@@ -75,6 +75,15 @@ func main() {
 		tasksActions = kingpin.Flag("tasks.actions",
 			"Filter on task actions. Used in same way as Task API actions param").
 			Default("indices:*").String()
+		hotThreadsNodes = kingpin.Flag("collector.nodes_hot_threads.nodes",
+			"Nodes to sample hot threads on, as an Elasticsearch node specification (e.g. _local or _all).").
+			Default("_all").String()
+		hotThreadsThreads = kingpin.Flag("collector.nodes_hot_threads.threads",
+			"Number of hot threads to report per node.").
+			Default("3").Int()
+		hotThreadsInterval = kingpin.Flag("collector.nodes_hot_threads.interval",
+			"Interval over which Elasticsearch samples thread CPU usage on each scrape. Must be shorter than es.timeout.").
+			Default("500ms").Duration()
 		esExportIndices = kingpin.Flag("es.indices",
 			"Export stats for indices in the cluster.").
 			Default("false").Bool()
@@ -130,6 +139,12 @@ func main() {
 			fmt.Fprintf(os.Stderr, "failed to load config file: %v\n", cfgErr)
 			os.Exit(1)
 		}
+	}
+
+	hotThreadsConfig := collector.HotThreadsConfig{
+		Nodes:    *hotThreadsNodes,
+		Threads:  *hotThreadsThreads,
+		Interval: *hotThreadsInterval,
 	}
 
 	var w io.Writer
@@ -216,6 +231,7 @@ func main() {
 			collector.WithHTTPClient(httpClient),
 			collector.WithClusterInfoProvider(infoRetriever),
 			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
+			collector.WithHotThreadsConfig(hotThreadsConfig),
 		)
 		if err != nil {
 			logger.Error("failed to create Elasticsearch collector", "err", err)
@@ -395,6 +411,7 @@ func main() {
 			collector.WithHTTPClient(probeClient),
 			collector.WithClusterInfoProvider(infoProvider),
 			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
+			collector.WithHotThreadsConfig(hotThreadsConfig),
 		)
 		if err != nil {
 			http.Error(w, "failed to create exporter", http.StatusInternalServerError)

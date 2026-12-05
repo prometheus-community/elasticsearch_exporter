@@ -37,15 +37,27 @@ const hotThreadsIdleFixture = `::: {node1}{abc123}{127.0.0.1}{127.0.0.1:9300}
 
 func newHotThreadsTestCollector(t *testing.T, handler http.HandlerFunc) Collector {
 	t.Helper()
+	return newHotThreadsTestCollectorWith(t, handler, DefaultHotThreadsConfig(), "")
+}
+
+// newHotThreadsTestCollectorWith serves handler and points the collector at
+// it, with urlSuffix (e.g. a path prefix and query) appended to the base URL.
+func newHotThreadsTestCollectorWith(t *testing.T, handler http.HandlerFunc, cfg HotThreadsConfig, urlSuffix string) Collector {
+	t.Helper()
 	ts := httptest.NewServer(handler)
 	t.Cleanup(ts.Close)
 
-	u, err := url.Parse(ts.URL)
+	u, err := url.Parse(ts.URL + urlSuffix)
 	if err != nil {
 		t.Fatalf("failed to parse URL: %s", err)
 	}
 
-	c, err := NewNodesHotThreadsCollector(promslog.NewNopLogger(), u, ts.Client())
+	c, err := NewNodesHotThreadsCollector(collectorConfig{
+		logger:     promslog.NewNopLogger(),
+		u:          u,
+		hc:         ts.Client(),
+		hotThreads: cfg,
+	})
 	if err != nil {
 		t.Fatalf("failed to create collector: %v", err)
 	}
@@ -155,26 +167,96 @@ func TestNodesHotThreadsIdleCluster(t *testing.T) {
 }
 
 func TestNodesHotThreadsRequest(t *testing.T) {
-	nodes, threads, interval := hotThreadsNodes, hotThreadsThreads, hotThreadsInterval
-	t.Cleanup(func() { hotThreadsNodes, hotThreadsThreads, hotThreadsInterval = nodes, threads, interval })
-	hotThreadsNodes, hotThreadsThreads, hotThreadsInterval = "_local", 5, 2*time.Second
+	cfg := HotThreadsConfig{Nodes: "_local", Threads: 5, Interval: 2 * time.Second}
 
-	var got *url.URL
-	c := newHotThreadsTestCollector(t, func(w http.ResponseWriter, r *http.Request) {
-		got = r.URL
-		fmt.Fprint(w, hotThreadsIdleFixture)
+	tests := []struct {
+		name      string
+		urlSuffix string
+		wantPath  string
+		wantQuery url.Values
+	}{
+		{
+			name:      "no prefix",
+			wantPath:  "/_nodes/_local/hot_threads",
+			wantQuery: url.Values{"type": {"cpu"}, "threads": {"5"}, "interval": {"2000ms"}},
+		},
+		{
+			name:      "path prefix without trailing slash",
+			urlSuffix: "/es",
+			wantPath:  "/es/_nodes/_local/hot_threads",
+			wantQuery: url.Values{"type": {"cpu"}, "threads": {"5"}, "interval": {"2000ms"}},
+		},
+		{
+			name:      "path prefix with trailing slash",
+			urlSuffix: "/es/",
+			wantPath:  "/es/_nodes/_local/hot_threads",
+			wantQuery: url.Values{"type": {"cpu"}, "threads": {"5"}, "interval": {"2000ms"}},
+		},
+		{
+			name:      "base query is kept",
+			urlSuffix: "/es?token=abc",
+			wantPath:  "/es/_nodes/_local/hot_threads",
+			wantQuery: url.Values{"token": {"abc"}, "type": {"cpu"}, "threads": {"5"}, "interval": {"2000ms"}},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var got *url.URL
+			c := newHotThreadsTestCollectorWith(t, func(w http.ResponseWriter, r *http.Request) {
+				got = r.URL
+				fmt.Fprint(w, hotThreadsIdleFixture)
+			}, cfg, tc.urlSuffix)
+
+			if err := c.Update(context.Background(), &mockUpdateContext{}, make(chan prometheus.Metric, 10)); err != nil {
+				t.Fatalf("Update returned %v", err)
+			}
+
+			if got.Path != tc.wantPath {
+				t.Errorf("path = %q, want %q", got.Path, tc.wantPath)
+			}
+			if q := got.Query(); !maps.EqualFunc(q, tc.wantQuery, slices.Equal[[]string]) {
+				t.Errorf("query = %v, want %v", q, tc.wantQuery)
+			}
+		})
+	}
+}
+
+func TestHotThreadsConfigValidate(t *testing.T) {
+	tests := []struct {
+		name    string
+		cfg     HotThreadsConfig
+		timeout time.Duration
+		wantErr bool
+	}{
+		{name: "default", cfg: DefaultHotThreadsConfig(), timeout: 5 * time.Second},
+		{name: "no timeout", cfg: HotThreadsConfig{Nodes: "_all", Threads: 1, Interval: time.Hour}},
+		{name: "empty nodes", cfg: HotThreadsConfig{Threads: 3, Interval: time.Second}, timeout: 5 * time.Second, wantErr: true},
+		{name: "zero threads", cfg: HotThreadsConfig{Nodes: "_all", Interval: time.Second}, timeout: 5 * time.Second, wantErr: true},
+		{name: "negative threads", cfg: HotThreadsConfig{Nodes: "_all", Threads: -1, Interval: time.Second}, timeout: 5 * time.Second, wantErr: true},
+		{name: "sub-millisecond interval", cfg: HotThreadsConfig{Nodes: "_all", Threads: 3, Interval: 500 * time.Microsecond}, timeout: 5 * time.Second, wantErr: true},
+		{name: "interval equals timeout", cfg: HotThreadsConfig{Nodes: "_all", Threads: 3, Interval: 5 * time.Second}, timeout: 5 * time.Second, wantErr: true},
+		{name: "interval above timeout", cfg: HotThreadsConfig{Nodes: "_all", Threads: 3, Interval: 10 * time.Second}, timeout: 5 * time.Second, wantErr: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := tc.cfg.Validate(tc.timeout)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("Validate = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestNewNodesHotThreadsCollectorRejectsInvalidConfig(t *testing.T) {
+	u, _ := url.Parse("http://localhost:9200")
+	_, err := NewNodesHotThreadsCollector(collectorConfig{
+		logger:     promslog.NewNopLogger(),
+		u:          u,
+		hc:         &http.Client{Timeout: time.Second},
+		hotThreads: HotThreadsConfig{Nodes: "_all", Threads: 3, Interval: 2 * time.Second},
 	})
-
-	if err := c.Update(context.Background(), &mockUpdateContext{}, make(chan prometheus.Metric, 10)); err != nil {
-		t.Fatalf("Update returned %v", err)
-	}
-
-	if got.Path != "/_nodes/_local/hot_threads" {
-		t.Errorf("path = %q, want %q", got.Path, "/_nodes/_local/hot_threads")
-	}
-	want := url.Values{"type": {"cpu"}, "threads": {"5"}, "interval": {"2000ms"}}
-	if q := got.Query(); !maps.EqualFunc(q, want, slices.Equal[[]string]) {
-		t.Errorf("query = %v, want %v", q, want)
+	if err == nil {
+		t.Fatal("expected an error for an interval longer than the client timeout")
 	}
 }
 
