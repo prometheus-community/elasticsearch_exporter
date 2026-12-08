@@ -87,9 +87,6 @@ func main() {
 		esExportIndices = kingpin.Flag("es.indices",
 			"Export stats for indices in the cluster.").
 			Default("false").Bool()
-		esExportIndicesMappings = kingpin.Flag("es.indices_mappings",
-			"Export stats for mappings of all indices of the cluster.").
-			Default("false").Bool()
 		esExportIndexAliases = kingpin.Flag("es.aliases",
 			"Export informational alias metrics (requires --es.indices or --es.shards to be enabled).").
 			Default("true").Bool()
@@ -252,10 +249,6 @@ func main() {
 				logger.Error("failed to register indices collector in cluster info")
 				os.Exit(1)
 			}
-		}
-
-		if *esExportIndicesMappings {
-			prometheus.MustRegister(collector.NewIndicesMappings(logger, httpClient, esURL))
 		}
 
 		// start the cluster info retriever
@@ -423,9 +416,6 @@ func main() {
 		if *esExportIndices || *esExportShards {
 			indicesC := collector.NewIndices(logger, probeClient, targetURL, *esExportShards, *esExportIndexAliases)
 			reg.MustRegister(indicesC)
-		}
-		if *esExportIndicesMappings {
-			reg.MustRegister(collector.NewIndicesMappings(logger, probeClient, targetURL))
 		}
 
 		promhttp.HandlerFor(reg, promhttp.HandlerOpts{}).ServeHTTP(w, r)

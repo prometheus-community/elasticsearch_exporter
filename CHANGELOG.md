@@ -4,6 +4,7 @@
 
 * The flag `--es.indices_settings` has been renamed to `--collector.indices-settings` #1181
 * `elasticsearch_node_shards_total` is now exported only when `--collector.shards` is set. Previously `--es.indices` or `--es.shards` enabled it. To keep the metric, add `--collector.shards` #1268
+* The flag `--es.indices_mappings` has been renamed to `--collector.indices-mappings` #XXXX
 
 ### Changelog
 
