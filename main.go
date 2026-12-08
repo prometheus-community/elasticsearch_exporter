@@ -231,6 +231,7 @@ func main() {
 			collector.WithHTTPClient(httpClient),
 			collector.WithClusterInfoProvider(infoRetriever),
 			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
+			collector.WithNodesConfig(collector.NodesConfig{All: *esAllNodes, Node: *esNode}),
 			collector.WithHotThreadsConfig(hotThreadsConfig),
 		)
 		if err != nil {
@@ -242,8 +243,6 @@ func main() {
 		// TODO(@sysadmind): Remove this when we have a better way to get the cluster name to down stream collectors.
 		// cluster info retriever
 		clusterInfoRetriever := clusterinfo.New(logger, httpClient, esURL, *esClusterInfoInterval)
-
-		prometheus.MustRegister(collector.NewNodes(logger, httpClient, esURL, *esAllNodes, *esNode))
 
 		if *esExportIndices || *esExportShards {
 			iC := collector.NewIndices(logger, httpClient, esURL, *esExportShards, *esExportIndexAliases)
@@ -411,6 +410,7 @@ func main() {
 			collector.WithHTTPClient(probeClient),
 			collector.WithClusterInfoProvider(infoProvider),
 			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
+			collector.WithNodesConfig(collector.NodesConfig{All: *esAllNodes, Node: *esNode}),
 			collector.WithHotThreadsConfig(hotThreadsConfig),
 		)
 		if err != nil {
@@ -419,7 +419,6 @@ func main() {
 		}
 		reg.MustRegister(exp)
 		// Basic additional collectors – reuse global CLI flags
-		reg.MustRegister(collector.NewNodes(logger, probeClient, targetURL, *esAllNodes, *esNode))
 		if *esExportIndices || *esExportShards {
 			indicesC := collector.NewIndices(logger, probeClient, targetURL, *esExportShards, *esExportIndexAliases)
 			reg.MustRegister(indicesC)
