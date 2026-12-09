@@ -255,4 +255,10 @@ elasticsearch_clusterinfo_version_info{build_date="2018-04-12T16:25:14.838Z",bui
 	if err := testutil.CollectAndCompare(r, strings.NewReader(want), "elasticsearch_clusterinfo_version_info"); err != nil {
 		t.Fatal(err)
 	}
+
+	// A failed fetch keeps the last version the cluster reported.
+	r.updateMetrics(nil)
+	if err := testutil.CollectAndCompare(r, strings.NewReader(want), "elasticsearch_clusterinfo_version_info"); err != nil {
+		t.Fatalf("after a failed fetch: %s", err)
+	}
 }

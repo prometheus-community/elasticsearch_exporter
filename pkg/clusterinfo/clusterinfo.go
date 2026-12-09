@@ -148,7 +148,6 @@ func (r *Retriever) updateMetrics(res *Response) {
 	// series of a version the cluster ran before (an in-place upgrade) stays
 	// exported next to the new one until the exporter restarts.
 	r.versionMu.Lock()
-	defer r.versionMu.Unlock()
 	r.versionMetric.Reset()
 	r.versionMetric.WithLabelValues(
 		res.ClusterName,
@@ -158,6 +157,7 @@ func (r *Retriever) updateMetrics(res *Response) {
 		res.Version.Number.String(),
 		res.Version.LuceneVersion.String(),
 	).Set(1.0)
+	r.versionMu.Unlock()
 	r.lastUpstreamSuccessTs.WithLabelValues(url).Set(float64(time.Now().Unix()))
 }
 

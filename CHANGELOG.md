@@ -8,7 +8,7 @@
 ### Changelog
 
 * [BUGFIX] `elasticsearch_node_shards_total` always reported `cluster="unknown_cluster"` in /probe mode #1268
-* [BUGFIX] `elasticsearch_clusterinfo_version_info` no longer keeps the series of a previous version after an in-place upgrade #1295
+* [BUGFIX] `elasticsearch_clusterinfo_version_info` no longer keeps the series of a previous version after an in-place upgrade #1296
 
 ## 1.11.0 / 2026-07-02
 
