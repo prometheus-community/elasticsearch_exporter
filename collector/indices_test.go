@@ -2249,6 +2249,48 @@ func TestIndices(t *testing.T) {
 	}
 }
 
+func TestIndicesIndexFailedDueToVersionConflict(t *testing.T) {
+	fStats, err := os.Open("../fixtures/indices/8.18.0.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fStats.Close()
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/_all/_stats" {
+			http.Error(w, "Not Found", http.StatusNotFound)
+			return
+		}
+		if _, err := io.Copy(w, fStats); err != nil {
+			t.Errorf("failed to write index stats fixture: %v", err)
+		}
+	}))
+	defer ts.Close()
+
+	u, err := url.Parse(ts.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := `# HELP elasticsearch_index_stats_indexing_index_failed_total Total number of failed indexing operations
+# TYPE elasticsearch_index_stats_indexing_index_failed_total counter
+elasticsearch_index_stats_indexing_index_failed_total{cluster="unknown_cluster",index="foo_1"} 23
+# HELP elasticsearch_index_stats_indexing_index_failed_due_to_version_conflict_total Total number of indexing operations that failed due to a version conflict (a subset of index_failed)
+# TYPE elasticsearch_index_stats_indexing_index_failed_due_to_version_conflict_total counter
+elasticsearch_index_stats_indexing_index_failed_due_to_version_conflict_total{cluster="unknown_cluster",index="foo_1"} 23
+`
+
+	c := newTestIndices(t, u, false, false)
+	if err := testutil.CollectAndCompare(
+		c,
+		strings.NewReader(want),
+		"elasticsearch_index_stats_indexing_index_failed_total",
+		"elasticsearch_index_stats_indexing_index_failed_due_to_version_conflict_total",
+	); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // newTestIndices builds the indices collector with the given shard-level and
 // alias options. It is the only place the tests construct the collector.
 func newTestIndices(t *testing.T, u *url.URL, shards, aliases bool) prometheus.Collector {

@@ -273,6 +273,11 @@ var (
 		"Total number of failed indexing operations",
 		indicesLabels, nil,
 	)
+	indicesIndexingIndexFailedDueToVersionConflict = prometheus.NewDesc(
+		prometheus.BuildFQName(namespace, "index_stats", "indexing_index_failed_due_to_version_conflict_total"),
+		"Total number of indexing operations that failed due to a version conflict (a subset of index_failed)",
+		indicesLabels, nil,
+	)
 	indicesIndexingDeleteCurrent = prometheus.NewDesc(
 		prometheus.BuildFQName(namespace, "index_stats", "indexing_delete_current"),
 		"The number of documents currently being deleted from an index",
@@ -553,6 +558,7 @@ func (i *Indices) Describe(ch chan<- *prometheus.Desc) {
 	ch <- indicesIndexingNoopUpdateTotal
 	ch <- indicesIndexingThrottleSecondsTotal
 	ch <- indicesIndexingIndexFailed
+	ch <- indicesIndexingIndexFailedDueToVersionConflict
 	ch <- indicesIndexingDeleteCurrent
 	ch <- indicesIndexingWriteLoad
 	ch <- indicesIndexingIsThrottled
@@ -1127,6 +1133,15 @@ func (i *Indices) emitIndexMetrics(ch chan<- prometheus.Metric, indexName string
 			indicesIndexingIndexFailed,
 			prometheus.CounterValue,
 			float64(*indexStats.Total.Indexing.IndexFailed),
+			indexName,
+			clusterName,
+		)
+	}
+	if indexStats.Total.Indexing.IndexFailedDueToVersionConflict != nil {
+		ch <- prometheus.MustNewConstMetric(
+			indicesIndexingIndexFailedDueToVersionConflict,
+			prometheus.CounterValue,
+			float64(*indexStats.Total.Indexing.IndexFailedDueToVersionConflict),
 			indexName,
 			clusterName,
 		)

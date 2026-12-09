@@ -7,6 +7,7 @@
 
 ### Changelog
 
+* [FEATURE] Add index_failed_due_to_version_conflict indexing metric
 * [BUGFIX] `elasticsearch_node_shards_total` always reported `cluster="unknown_cluster"` in /probe mode #1268
 
 ## 1.11.0 / 2026-07-02
