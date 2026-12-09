@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -61,6 +62,9 @@ type Retriever struct {
 	up                    *prometheus.GaugeVec
 	lastUpstreamSuccessTs *prometheus.GaugeVec
 	lastUpstreamErrorTs   *prometheus.GaugeVec
+
+	// versionMu makes replacing the version series atomic for Collect.
+	versionMu sync.Mutex
 }
 
 // New creates a new Retriever
@@ -120,7 +124,9 @@ func (r *Retriever) Describe(ch chan<- *prometheus.Desc) {
 
 // Collect implements the prometheus.Collector interface
 func (r *Retriever) Collect(ch chan<- prometheus.Metric) {
+	r.versionMu.Lock()
 	r.versionMetric.Collect(ch)
+	r.versionMu.Unlock()
 	r.up.Collect(ch)
 	r.lastUpstreamSuccessTs.Collect(ch)
 	r.lastUpstreamErrorTs.Collect(ch)
@@ -138,6 +144,12 @@ func (r *Retriever) updateMetrics(res *Response) {
 		return
 	}
 	r.up.WithLabelValues(url).Set(1.0)
+	// Export only the version the cluster reports now. Without the reset, the
+	// series of a version the cluster ran before (an in-place upgrade) stays
+	// exported next to the new one until the exporter restarts.
+	r.versionMu.Lock()
+	defer r.versionMu.Unlock()
+	r.versionMetric.Reset()
 	r.versionMetric.WithLabelValues(
 		res.ClusterName,
 		res.ClusterUUID,
