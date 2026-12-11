@@ -45,6 +45,7 @@ type collectorConfig struct {
 	u      *url.URL
 	hc     *http.Client
 	tasks  TasksConfig
+	nodes  NodesConfig
 
 	hotThreads HotThreadsConfig
 }
@@ -106,6 +107,7 @@ type ElasticsearchCollector struct {
 	cluserInfo *cluster.InfoProvider
 
 	tasksConfig      TasksConfig
+	nodesConfig      NodesConfig
 	hotThreadsConfig HotThreadsConfig
 }
 
@@ -116,6 +118,7 @@ func NewElasticsearchCollector(logger *slog.Logger, filters []string, options ..
 	e := &ElasticsearchCollector{
 		logger:           logger,
 		tasksConfig:      DefaultTasksConfig(),
+		nodesConfig:      DefaultNodesConfig(),
 		hotThreadsConfig: DefaultHotThreadsConfig(),
 	}
 	// Apply options to customize the collector
@@ -150,6 +153,7 @@ func NewElasticsearchCollector(logger *slog.Logger, filters []string, options ..
 			u:      e.esURL,
 			hc:     e.httpClient,
 			tasks:  e.tasksConfig,
+			nodes:  e.nodesConfig,
 
 			hotThreads: e.hotThreadsConfig,
 		})
@@ -200,6 +204,27 @@ func DefaultTasksConfig() TasksConfig {
 func WithTasksConfig(c TasksConfig) Option {
 	return func(e *ElasticsearchCollector) error {
 		e.tasksConfig = c
+		return nil
+	}
+}
+
+// NodesConfig holds the options for the nodes collector.
+type NodesConfig struct {
+	// All queries every node in the cluster; it overrides Node.
+	All bool
+	// Node is the node to query when All is false.
+	Node string
+}
+
+// DefaultNodesConfig returns the nodes collector options used when
+// WithNodesConfig is not passed.
+func DefaultNodesConfig() NodesConfig {
+	return NodesConfig{Node: "_local"}
+}
+
+func WithNodesConfig(c NodesConfig) Option {
+	return func(e *ElasticsearchCollector) error {
+		e.nodesConfig = c
 		return nil
 	}
 }

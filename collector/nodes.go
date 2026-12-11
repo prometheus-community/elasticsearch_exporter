@@ -14,9 +14,8 @@
 package collector
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -24,6 +23,10 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 )
+
+func init() {
+	registerCollector("nodes", defaultEnabled, NewNodes)
+}
 
 func getRoles(node NodeStatsNodeResponse) map[string]bool {
 	// default settings (2.x) and map, which roles to consider
@@ -189,13 +192,13 @@ type Nodes struct {
 }
 
 // NewNodes defines Nodes Prometheus metrics
-func NewNodes(logger *slog.Logger, client *http.Client, url *url.URL, all bool, node string) *Nodes {
+func NewNodes(cfg collectorConfig) (Collector, error) {
 	return &Nodes{
-		logger: logger,
-		client: client,
-		url:    url,
-		all:    all,
-		node:   node,
+		logger: cfg.logger,
+		client: cfg.hc,
+		url:    cfg.u,
+		all:    cfg.nodes.All,
+		node:   cfg.nodes.Node,
 
 		nodeMetrics: []*nodeMetric{
 			{
@@ -1842,37 +1845,10 @@ func NewNodes(logger *slog.Logger, client *http.Client, url *url.URL, all bool, 
 				Labels: defaultFilesystemIODeviceLabelValues,
 			},
 		},
-	}
+	}, nil
 }
 
-// Describe add metrics descriptions
-func (c *Nodes) Describe(ch chan<- *prometheus.Desc) {
-	ch <- nodesRolesMetric
-
-	for _, metric := range c.nodeMetrics {
-		ch <- metric.Desc
-	}
-	for _, metric := range c.gcCollectionMetrics {
-		ch <- metric.Desc
-	}
-	for _, metric := range c.breakerMetrics {
-		ch <- metric.Desc
-	}
-	for _, metric := range c.indexingPressureMetrics {
-		ch <- metric.Desc
-	}
-	for _, metric := range c.threadPoolMetrics {
-		ch <- metric.Desc
-	}
-	for _, metric := range c.filesystemDataMetrics {
-		ch <- metric.Desc
-	}
-	for _, metric := range c.filesystemIODeviceMetrics {
-		ch <- metric.Desc
-	}
-}
-
-func (c *Nodes) fetchAndDecodeNodeStats() (nodeStatsResponse, error) {
+func (c *Nodes) fetchAndDecodeNodeStats(ctx context.Context) (nodeStatsResponse, error) {
 	var nsr nodeStatsResponse
 
 	u := *c.url
@@ -1883,46 +1859,15 @@ func (c *Nodes) fetchAndDecodeNodeStats() (nodeStatsResponse, error) {
 		u.Path = path.Join(u.Path, "_nodes", c.node, "stats")
 	}
 
-	res, err := c.client.Get(u.String())
-	if err != nil {
-		return nsr, fmt.Errorf("failed to get cluster health from %s://%s:%s%s: %s",
-			u.Scheme, u.Hostname(), u.Port(), u.Path, err)
-	}
-
-	defer func() {
-		err = res.Body.Close()
-		if err != nil {
-			c.logger.Warn(
-				"failed to close http.Client",
-				"err", err,
-			)
-		}
-	}()
-
-	if res.StatusCode != http.StatusOK {
-		return nsr, fmt.Errorf("HTTP Request failed with code %d", res.StatusCode)
-	}
-
-	bts, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nsr, err
-	}
-
-	if err := json.Unmarshal(bts, &nsr); err != nil {
-		return nsr, err
-	}
-	return nsr, nil
+	err := getAndDecodeURL(ctx, c.client, c.logger, u.String(), &nsr)
+	return nsr, err
 }
 
-// Collect gets nodes metric values
-func (c *Nodes) Collect(ch chan<- prometheus.Metric) {
-	nodeStatsResp, err := c.fetchAndDecodeNodeStats()
+// Update gets nodes metric values
+func (c *Nodes) Update(ctx context.Context, _ UpdateContext, ch chan<- prometheus.Metric) error {
+	nodeStatsResp, err := c.fetchAndDecodeNodeStats(ctx)
 	if err != nil {
-		c.logger.Warn(
-			"failed to fetch and decode node stats",
-			"err", err,
-		)
-		return
+		return fmt.Errorf("failed to fetch and decode node stats: %w", err)
 	}
 
 	for nodeID, node := range nodeStatsResp.Nodes {
@@ -2032,4 +1977,6 @@ func (c *Nodes) Collect(ch chan<- prometheus.Metric) {
 			}
 		}
 	}
+
+	return nil
 }

@@ -1693,8 +1693,19 @@ func TestNodesStatsRequestPath(t *testing.T) {
 	}
 }
 
-// newTestNodes builds the nodes collector for tests.
+// newTestNodes builds the nodes collector for tests with the given all and
+// node options.
 func newTestNodes(t *testing.T, u *url.URL, all bool, node string) prometheus.Collector {
 	t.Helper()
-	return NewNodes(promslog.NewNopLogger(), http.DefaultClient, u, all, node)
+
+	c, err := NewNodes(collectorConfig{
+		logger: promslog.NewNopLogger(),
+		u:      u,
+		hc:     http.DefaultClient,
+		nodes:  NodesConfig{All: all, Node: node},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return wrapCollector{c}
 }
