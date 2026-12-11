@@ -60,6 +60,7 @@
 | elasticsearch_indices_indexing_index_total                           | counter    | 1           | Total index calls                                                                                   |
 | elasticsearch_indices_indexing_is_throttled                          | gauge      | 1           | Indexing throttling                                                                                 |
 | elasticsearch_indices_indexing_throttle_time_seconds_total           | counter    | 1           | Cumulative indexing throttling time                                                                 |
+| elasticsearch_index_stats_indexing_index_failed_due_to_version_conflict_total | counter | 1 | Total number of indexing operations that failed due to a version conflict (a subset of index_failed) |
 | elasticsearch_indices_mappings_stats_fields                          | gauge      | 1           | Count of fields currently mapped by index                                                           |
 | elasticsearch_indices_mappings_stats_json_parse_failures_total       | counter    | 0           | Number of errors while parsing JSON                                                                 |
 | elasticsearch_indices_mappings_stats_scrapes_total                   | counter    | 0           | Current total Elasticsearch Indices Mappings scrapes                                                |
