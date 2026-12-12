@@ -21,11 +21,13 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/blang/semver/v4"
+	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/prometheus/common/promslog"
 )
 
@@ -215,5 +217,48 @@ func TestRetriever_Run(t *testing.T) {
 			t.Fatal("context timeout exceeded, caught deadlock")
 		}
 	default:
+	}
+}
+
+func TestRetriever_updateMetrics_replacesVersion(t *testing.T) {
+	u, err := url.Parse("http://localhost:9200")
+	if err != nil {
+		t.Skipf("internal test error: %s", err)
+	}
+	r := New(promslog.NewNopLogger(), http.DefaultClient, u, 0)
+
+	response := func(version string) *Response {
+		return &Response{
+			ClusterName: clusterName,
+			ClusterUUID: clusterUUID,
+			Version: VersionInfo{
+				Number:        semver.MustParse(version),
+				BuildHash:     buildHash,
+				BuildDate:     buildDate,
+				LuceneVersion: semver.MustParse(luceneVersion),
+			},
+		}
+	}
+
+	// An in-place upgrade: the same cluster reports a new version.
+	r.updateMetrics(response("8.19.21"))
+	r.updateMetrics(response("8.19.26"))
+
+	if n := testutil.CollectAndCount(r, "elasticsearch_clusterinfo_version_info"); n != 1 {
+		t.Fatalf("got %d version_info series, want 1", n)
+	}
+	want := `
+# HELP elasticsearch_clusterinfo_version_info Constant metric with ES version information as labels
+# TYPE elasticsearch_clusterinfo_version_info gauge
+elasticsearch_clusterinfo_version_info{build_date="2018-04-12T16:25:14.838Z",build_hash="877a590",cluster="test-cluster-1",cluster_uuid="r1bT9sBrR7S9-CamE41Qqg",lucene_version="6.6.1",version="8.19.26"} 1
+`
+	if err := testutil.CollectAndCompare(r, strings.NewReader(want), "elasticsearch_clusterinfo_version_info"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A failed fetch keeps the last version the cluster reported.
+	r.updateMetrics(nil)
+	if err := testutil.CollectAndCompare(r, strings.NewReader(want), "elasticsearch_clusterinfo_version_info"); err != nil {
+		t.Fatalf("after a failed fetch: %s", err)
 	}
 }
