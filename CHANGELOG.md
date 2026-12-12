@@ -9,6 +9,7 @@
 ### Changelog
 
 * [BUGFIX] `elasticsearch_node_shards_total` always reported `cluster="unknown_cluster"` in /probe mode #1268
+* [BUGFIX] `elasticsearch_clustersettings_stats_max_shards_per_node` reported the `elasticsearch.yml` value on Elasticsearch < 7.9, which ignores it when enforcing the shard limit #1298
 
 ## 1.11.0 / 2026-07-02
 
