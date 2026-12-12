@@ -14,9 +14,7 @@
 package collector
 
 import (
-	"encoding/json"
-	"fmt"
-	"io"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -25,46 +23,63 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
-var defaultIndicesMappingsLabels = []string{"index"}
+var indicesMappingsFields = prometheus.NewDesc(
+	prometheus.BuildFQName(namespace, "indices_mappings_stats", "fields"),
+	"Current number fields within cluster.",
+	[]string{"index"}, nil,
+)
 
-type indicesMappingsMetric struct {
-	Type  prometheus.ValueType
-	Desc  *prometheus.Desc
-	Value func(indexMapping IndexMapping) float64
+func init() {
+	registerCollector("indices-mappings", defaultDisabled, NewIndicesMappings)
 }
 
 // IndicesMappings information struct
 type IndicesMappings struct {
 	logger *slog.Logger
-	client *http.Client
-	url    *url.URL
+	hc     *http.Client
+	u      *url.URL
+}
 
-	metrics []*indicesMappingsMetric
+// IndicesMappingsResponse is a representation of elasticsearch mappings for each index
+type IndicesMappingsResponse map[string]IndexMapping
+
+// IndexMapping defines the struct of the tree for the mappings of each index
+type IndexMapping struct {
+	Mappings IndexMappings `json:"mappings"`
+}
+
+// IndexMappings defines all index mappings
+type IndexMappings struct {
+	Properties IndexMappingProperties `json:"properties"`
+}
+
+// IndexMappingProperties defines all the properties of the current mapping
+type IndexMappingProperties map[string]*IndexMappingProperty
+
+// IndexMappingFields defines all the fields of the current mapping
+type IndexMappingFields map[string]*IndexMappingField
+
+// IndexMappingProperty defines a single property of the current index properties
+type IndexMappingProperty struct {
+	Type       *string                `json:"type"`
+	Properties IndexMappingProperties `json:"properties"`
+	Fields     IndexMappingFields     `json:"fields"`
+}
+
+// IndexMappingField defines a single property of the current index field
+type IndexMappingField struct {
+	Type       *string                `json:"type"`
+	Properties IndexMappingProperties `json:"properties"`
+	Fields     IndexMappingFields     `json:"fields"`
 }
 
 // NewIndicesMappings defines Indices IndexMappings Prometheus metrics
-func NewIndicesMappings(logger *slog.Logger, client *http.Client, url *url.URL) *IndicesMappings {
-	subsystem := "indices_mappings_stats"
-
+func NewIndicesMappings(cfg collectorConfig) (Collector, error) {
 	return &IndicesMappings{
-		logger: logger,
-		client: client,
-		url:    url,
-
-		metrics: []*indicesMappingsMetric{
-			{
-				Type: prometheus.GaugeValue,
-				Desc: prometheus.NewDesc(
-					prometheus.BuildFQName(namespace, subsystem, "fields"),
-					"Current number fields within cluster.",
-					defaultIndicesMappingsLabels, nil,
-				),
-				Value: func(indexMapping IndexMapping) float64 {
-					return countFieldsRecursive(indexMapping.Mappings.Properties, 0)
-				},
-			},
-		},
-	}
+		logger: cfg.logger,
+		hc:     cfg.hc,
+		u:      cfg.u,
+	}, nil
 }
 
 func countFieldsRecursive(properties IndexMappingProperties, fieldCounter float64) float64 {
@@ -93,68 +108,23 @@ func countFieldsRecursive(properties IndexMappingProperties, fieldCounter float6
 	return fieldCounter
 }
 
-// Describe add Snapshots metrics descriptions
-func (im *IndicesMappings) Describe(ch chan<- *prometheus.Desc) {
-	for _, metric := range im.metrics {
-		ch <- metric.Desc
-	}
-}
-
-func (im *IndicesMappings) getAndParseURL(u *url.URL) (*IndicesMappingsResponse, error) {
+// Update gets all indices mappings metric values
+func (im *IndicesMappings) Update(ctx context.Context, _ UpdateContext, ch chan<- prometheus.Metric) error {
 	var imr IndicesMappingsResponse
-
-	res, err := im.client.Get(u.String())
-	if err != nil {
-		return nil, fmt.Errorf("failed to get from %s://%s:%s%s: %s",
-			u.Scheme, u.Hostname(), u.Port(), u.Path, err)
-	}
-	defer func() {
-		if cerr := res.Body.Close(); cerr != nil {
-			im.logger.Warn("failed to close response body", "err", cerr)
-		}
-	}()
-
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("HTTP Request failed with code %d", res.StatusCode)
-	}
-
-	bts, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := json.Unmarshal(bts, &imr); err != nil {
-		return nil, err
-	}
-
-	return &imr, nil
-}
-
-func (im *IndicesMappings) fetchAndDecodeIndicesMappings() (*IndicesMappingsResponse, error) {
-	u := *im.url
+	u := *im.u
 	u.Path = path.Join(u.Path, "/_all/_mappings")
-	return im.getAndParseURL(&u)
-}
 
-// Collect gets all indices mappings metric values
-func (im *IndicesMappings) Collect(ch chan<- prometheus.Metric) {
-	indicesMappingsResponse, err := im.fetchAndDecodeIndicesMappings()
-	if err != nil {
-		im.logger.Warn(
-			"failed to fetch and decode cluster mappings stats",
-			"err", err,
+	if err := getAndDecodeURL(ctx, im.hc, im.logger, u.String(), &imr); err != nil {
+		return err
+	}
+
+	for indexName, mappings := range imr {
+		ch <- prometheus.MustNewConstMetric(
+			indicesMappingsFields,
+			prometheus.GaugeValue,
+			countFieldsRecursive(mappings.Mappings.Properties, 0),
+			indexName,
 		)
-		return
 	}
-
-	for _, metric := range im.metrics {
-		for indexName, mappings := range *indicesMappingsResponse {
-			ch <- prometheus.MustNewConstMetric(
-				metric.Desc,
-				metric.Type,
-				metric.Value(mappings),
-				indexName,
-			)
-		}
-	}
+	return nil
 }
