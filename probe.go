@@ -68,6 +68,10 @@ func validateProbeParams(cfg *config.Config, q url.Values) (string, *config.Auth
 		return target, &am, nil
 	case "aws":
 		// Accept module even if region omitted; environment resolver can provide it.
+		// The aws section may be left out entirely, so make sure it is never nil.
+		if am.AWS == nil {
+			am.AWS = &config.AWSConfig{}
+		}
 		return target, &am, nil
 	case "tls":
 		// TLS auth type is valid; detailed TLS validation is performed during config load.

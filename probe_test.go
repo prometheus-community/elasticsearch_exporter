@@ -105,8 +105,21 @@ func TestValidateProbeParams(t *testing.T) {
 		t.Fatalf("unexpected aws config: %+v", am.AWS)
 	}
 
-	// invalid path (aws with empty region - rejected at config load; simulate here by passing nil cfg lookup)
-	// No additional test needed as config.LoadConfig enforces region.
+	// good path (aws without an aws section) - region and role come from the environment
+	cfg.AuthModules["awsenv"] = config.AuthModule{Type: "aws"}
+	vals = url.Values{}
+	vals.Set("target", "http://localhost:9200")
+	vals.Set("auth_module", "awsenv")
+	_, am, err = validateProbeParams(cfg, vals)
+	if err != nil {
+		t.Fatalf("expected success for aws module without aws section, got err=%v", err)
+	}
+	if am == nil || am.AWS == nil {
+		t.Fatalf("expected non-nil aws config, got %+v", am)
+	}
+	if cfg.AuthModules["awsenv"].AWS != nil {
+		t.Fatalf("validateProbeParams must not modify the loaded config")
+	}
 
 	// good path (tls)
 	cfg.AuthModules["mtls"] = config.AuthModule{
