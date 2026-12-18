@@ -1,0 +1,25 @@
+{
+  "_shards": {
+    "total": 1,
+    "successful": 1,
+    "failed": 0
+  },
+  "indices": {
+    "foo_1": {
+      "primaries": {
+        "indexing": {
+          "index_total": 36,
+          "index_failed": 23,
+          "index_failed_due_to_version_conflict": 23
+        }
+      },
+      "total": {
+        "indexing": {
+          "index_total": 36,
+          "index_failed": 23,
+          "index_failed_due_to_version_conflict": 23
+        }
+      }
+    }
+  }
+}
