@@ -2253,7 +2253,16 @@ func TestIndices(t *testing.T) {
 // alias options. It is the only place the tests construct the collector.
 func newTestIndices(t *testing.T, u *url.URL, shards, aliases bool) prometheus.Collector {
 	t.Helper()
-	return NewIndices(promslog.NewNopLogger(), http.DefaultClient, u, shards, aliases)
+	c, err := NewIndices(collectorConfig{
+		logger:  promslog.NewNopLogger(),
+		u:       u,
+		hc:      http.DefaultClient,
+		indices: IndicesConfig{Shards: shards, Aliases: aliases},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return wrapCollector{c}
 }
 
 func TestIndicesRequests(t *testing.T) {
@@ -2357,5 +2366,37 @@ func TestIndicesRequests(t *testing.T) {
 				t.Errorf("got %d /_alias requests, want %d", aliasRequests, wantAliasRequests)
 			}
 		})
+	}
+}
+
+func TestIndicesClusterName(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/_all/_stats" {
+			http.Error(w, "Not Found", http.StatusNotFound)
+			return
+		}
+		http.ServeFile(w, r, "../fixtures/indices/7.17.3.json")
+	}))
+	defer ts.Close()
+
+	u, err := url.Parse(ts.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := NewIndices(collectorConfig{logger: promslog.NewNopLogger(), u: u, hc: http.DefaultClient})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := `
+# HELP elasticsearch_indices_docs_primary Count of documents with only primary shards
+# TYPE elasticsearch_indices_docs_primary gauge
+elasticsearch_indices_docs_primary{cluster="foo",index=".geoip_databases"} 40
+elasticsearch_indices_docs_primary{cluster="foo",index="foo_1"} 1
+elasticsearch_indices_docs_primary{cluster="foo",index="foo_2"} 1
+elasticsearch_indices_docs_primary{cluster="foo",index="foo_3"} 1
+`
+	if err := testutil.CollectAndCompare(wrapCollectorWithContext{c, &mockUpdateContext{clusterName: "foo"}}, strings.NewReader(want), "elasticsearch_indices_docs_primary"); err != nil {
+		t.Fatal(err)
 	}
 }
