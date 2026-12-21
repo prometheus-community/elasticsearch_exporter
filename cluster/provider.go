@@ -27,7 +27,13 @@ import (
 )
 
 type Info struct {
-	ClusterName string `json:"cluster_name"`
+	ClusterName string      `json:"cluster_name"`
+	Version     VersionInfo `json:"version"`
+}
+
+// VersionInfo is the version information returned by the / endpoint.
+type VersionInfo struct {
+	Number string `json:"number"`
 }
 
 type InfoProvider struct {
