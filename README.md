@@ -97,6 +97,8 @@ elasticsearch_exporter --help
 Commandline parameters start with a single `-` for versions less than `1.1.0rc1`.
 For versions greater than `1.1.0rc1`, commandline parameters are specified with `--`.
 
+Boolean flags can be disabled by prefixing the flag name with `no-`. For example, `es.aliases` defaults to `true`, so `--no-es.aliases` turns it off.
+
 The API key used to connect can be set with the `ES_API_KEY` environment variable.
 
 #### Logging
