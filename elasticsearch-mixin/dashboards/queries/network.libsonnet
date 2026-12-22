@@ -9,7 +9,7 @@ local variables = import '../variables.libsonnet';
       '$' + variables.datasource.name,
       |||
         rate(
-          elasticsearch_transport_rx_size_bytes_total{cluster=~"$cluster"}[$__rate_interval]
+          elasticsearch_transport_tx_size_bytes_total{cluster=~"$cluster"}[$__rate_interval]
         )
       |||
     )
@@ -20,7 +20,7 @@ local variables = import '../variables.libsonnet';
       '$' + variables.datasource.name,
       |||
         rate(
-          elasticsearch_transport_tx_size_bytes_total{cluster=~"$cluster"}[$__rate_interval]
+          elasticsearch_transport_rx_size_bytes_total{cluster=~"$cluster"}[$__rate_interval]
         )
       |||
     )
