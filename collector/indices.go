@@ -23,6 +23,7 @@ import (
 	"path"
 	"sort"
 	"strconv"
+	"sync"
 
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -455,13 +456,14 @@ var (
 
 // Indices information struct
 type Indices struct {
-	logger          *slog.Logger
-	client          *http.Client
-	url             *url.URL
-	shards          bool
-	aliases         bool
-	clusterInfoCh   chan *clusterinfo.Response
-	lastClusterInfo *clusterinfo.Response
+	logger              *slog.Logger
+	client              *http.Client
+	url                 *url.URL
+	shards              bool
+	aliases             bool
+	clusterInfoCh       chan *clusterinfo.Response
+	clusterInfoLoopOnce sync.Once
+	lastClusterInfo     *clusterinfo.Response
 }
 
 // NewIndices defines Indices Prometheus metrics
@@ -478,23 +480,29 @@ func NewIndices(logger *slog.Logger, client *http.Client, url *url.URL, shards b
 		},
 	}
 
-	// start go routine to fetch clusterinfo updates and save them to lastClusterinfo
-	go func() {
-		logger.Debug("starting cluster info receive loop")
-		for ci := range indices.clusterInfoCh {
-			if ci != nil {
-				logger.Debug("received cluster info update", "cluster", ci.ClusterName)
-				indices.lastClusterInfo = ci
-			}
-		}
-		logger.Debug("exiting cluster info receive loop")
-	}()
+	// The cluster info receive loop is started lazily by ClusterLabelUpdates,
+	// which is only called when a clusterinfo retriever registers this collector
+	// (single-target mode). In multi-target /probe mode no retriever is attached,
+	// so no goroutine is started and nothing leaks per request.
 	return indices
 }
 
 // ClusterLabelUpdates returns a pointer to a channel to receive cluster info updates. It implements the
 // (not exported) clusterinfo.consumer interface
 func (i *Indices) ClusterLabelUpdates() *chan *clusterinfo.Response {
+	// Start the receive loop on first registration with a clusterinfo retriever.
+	i.clusterInfoLoopOnce.Do(func() {
+		go func() {
+			i.logger.Debug("starting cluster info receive loop")
+			for ci := range i.clusterInfoCh {
+				if ci != nil {
+					i.logger.Debug("received cluster info update", "cluster", ci.ClusterName)
+					i.lastClusterInfo = ci
+				}
+			}
+			i.logger.Debug("exiting cluster info receive loop")
+		}()
+	})
 	return &i.clusterInfoCh
 }
 
