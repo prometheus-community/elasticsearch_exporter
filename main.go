@@ -184,7 +184,11 @@ func main() {
 		}
 
 		// returns nil if not provided and falls back to simple TCP.
-		tlsConfig := createTLSConfig(*esCA, *esClientCert, *esClientPrivateKey, *esInsecureSkipVerify)
+		tlsConfig, err := createTLSConfig(*esCA, *esClientCert, *esClientPrivateKey, *esInsecureSkipVerify)
+		if err != nil {
+			logger.Error("failed to create TLS config", "err", err)
+			os.Exit(1)
+		}
 
 		var httpTransport http.RoundTripper
 
@@ -342,7 +346,12 @@ func main() {
 				insecure = true
 			}
 		}
-		tlsCfg := createTLSConfig(pemCA, pemCert, pemKey, insecure)
+		tlsCfg, err := createTLSConfig(pemCA, pemCert, pemKey, insecure)
+		if err != nil {
+			logger.Error("failed to create TLS config", "auth_module", origQuery.Get("auth_module"), "err", err)
+			http.Error(w, "failed to create TLS config", http.StatusInternalServerError)
+			return
+		}
 		baseTransport := &http.Transport{
 			TLSClientConfig:   tlsCfg,
 			Proxy:             http.ProxyFromEnvironment,
