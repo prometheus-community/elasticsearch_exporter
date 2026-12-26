@@ -15,6 +15,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -43,6 +44,16 @@ import (
 )
 
 const name = "elasticsearch_exporter"
+
+func parseESURI(raw string) (*url.URL, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		// Do not return the underlying *url.Error: it embeds the raw URI
+		// (including userinfo) and may include secret fragments in Err.
+		return nil, errors.New("invalid URL syntax (redacted; percent-encode special characters in credentials)")
+	}
+	return u, nil
+}
 
 type transportWithAPIKey struct {
 	underlyingTransport http.RoundTripper
@@ -170,7 +181,7 @@ func main() {
 		// otherwise indistinguishable from a working setup in the logs.
 		logger.Info("es.uri is not set, running in multi-target mode only: /metrics exposes no Elasticsearch metrics, scrape clusters through /probe?target=<uri>")
 	} else {
-		esURL, err := url.Parse(*esURI)
+		esURL, err := parseESURI(*esURI)
 		if err != nil {
 			logger.Error("failed to parse es.uri", "err", err)
 			os.Exit(1)
