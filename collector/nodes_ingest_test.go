@@ -94,6 +94,30 @@ func TestNodesIngest(t *testing.T) {
 			# HELP elasticsearch_ingest_total_time_in_millis Cumulative time spent preprocessing documents (ms)
 			# TYPE elasticsearch_ingest_total_time_in_millis counter
 			elasticsearch_ingest_total_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui"} 0
+			# HELP elasticsearch_ingest_pipeline_count Documents processed by the ingest pipeline
+			# TYPE elasticsearch_ingest_pipeline_count counter
+			elasticsearch_ingest_pipeline_count{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_2"} 0
+			elasticsearch_ingest_pipeline_count{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_6"} 0
+			# HELP elasticsearch_ingest_pipeline_current Documents actively being preprocessed by the ingest pipeline right now
+			# TYPE elasticsearch_ingest_pipeline_current gauge
+			elasticsearch_ingest_pipeline_current{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_2"} 0
+			elasticsearch_ingest_pipeline_current{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_6"} 0
+			# HELP elasticsearch_ingest_pipeline_failed Cumulative failed operations in the ingest pipeline
+			# TYPE elasticsearch_ingest_pipeline_failed counter
+			elasticsearch_ingest_pipeline_failed{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_2"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_6"} 0
+			# HELP elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes Bytes ingested by the pipeline when it was the first pipeline to process a document
+			# TYPE elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes counter
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_2"} 0
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_6"} 0
+			# HELP elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes Bytes produced by the pipeline when it was the first pipeline to process a document
+			# TYPE elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes counter
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_2"} 0
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_6"} 0
+			# HELP elasticsearch_ingest_pipeline_time_in_millis Cumulative time spent preprocessing documents in the ingest pipeline (ms)
+			# TYPE elasticsearch_ingest_pipeline_time_in_millis counter
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_2"} 0
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui",pipeline="xpack_monitoring_6"} 0
 		`,
 		},
 		{
@@ -112,6 +136,30 @@ func TestNodesIngest(t *testing.T) {
 			# HELP elasticsearch_ingest_total_time_in_millis Cumulative time spent preprocessing documents (ms)
 			# TYPE elasticsearch_ingest_total_time_in_millis counter
 			elasticsearch_ingest_total_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb"} 0
+			# HELP elasticsearch_ingest_pipeline_count Documents processed by the ingest pipeline
+			# TYPE elasticsearch_ingest_pipeline_count counter
+			elasticsearch_ingest_pipeline_count{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_6"} 0
+			elasticsearch_ingest_pipeline_count{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_7"} 0
+			# HELP elasticsearch_ingest_pipeline_current Documents actively being preprocessed by the ingest pipeline right now
+			# TYPE elasticsearch_ingest_pipeline_current gauge
+			elasticsearch_ingest_pipeline_current{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_6"} 0
+			elasticsearch_ingest_pipeline_current{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_7"} 0
+			# HELP elasticsearch_ingest_pipeline_failed Cumulative failed operations in the ingest pipeline
+			# TYPE elasticsearch_ingest_pipeline_failed counter
+			elasticsearch_ingest_pipeline_failed{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_6"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_7"} 0
+			# HELP elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes Bytes ingested by the pipeline when it was the first pipeline to process a document
+			# TYPE elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes counter
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_6"} 0
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_7"} 0
+			# HELP elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes Bytes produced by the pipeline when it was the first pipeline to process a document
+			# TYPE elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes counter
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_6"} 0
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_7"} 0
+			# HELP elasticsearch_ingest_pipeline_time_in_millis Cumulative time spent preprocessing documents in the ingest pipeline (ms)
+			# TYPE elasticsearch_ingest_pipeline_time_in_millis counter
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_6"} 0
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb",pipeline="xpack_monitoring_7"} 0
 		`,
 		},
 		{
@@ -138,6 +186,72 @@ func TestNodesIngest(t *testing.T) {
 			elasticsearch_ingest_total_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001"} 234
 			elasticsearch_ingest_total_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002"} 179
 			elasticsearch_ingest_total_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003"} 499
+			# HELP elasticsearch_ingest_pipeline_count Documents processed by the ingest pipeline
+			# TYPE elasticsearch_ingest_pipeline_count counter
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 2225
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 23666
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 68
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 23446
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 1827
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 34199
+			elasticsearch_ingest_pipeline_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			# HELP elasticsearch_ingest_pipeline_current Documents actively being preprocessed by the ingest pipeline right now
+			# TYPE elasticsearch_ingest_pipeline_current gauge
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 0
+			elasticsearch_ingest_pipeline_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			# HELP elasticsearch_ingest_pipeline_failed Cumulative failed operations in the ingest pipeline
+			# TYPE elasticsearch_ingest_pipeline_failed counter
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 0
+			elasticsearch_ingest_pipeline_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			# HELP elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes Bytes ingested by the pipeline when it was the first pipeline to process a document
+			# TYPE elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes counter
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 4.7465799e+07
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 4.7024644e+07
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 6.8590352e+07
+			elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			# HELP elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes Bytes produced by the pipeline when it was the first pipeline to process a document
+			# TYPE elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes counter
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 4.8956757e+07
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 4.8501742e+07
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 0
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 7.0744889e+07
+			elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			# HELP elasticsearch_ingest_pipeline_time_in_millis Cumulative time spent preprocessing documents in the ingest pipeline (ms)
+			# TYPE elasticsearch_ingest_pipeline_time_in_millis counter
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 156
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 78
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 71
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 108
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="filebeat-9.4.10-elasticsearch-server-pipeline-json"} 337
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-elasticsearch.stack_monitoring.node-1.24.0"} 162
+			elasticsearch_ingest_pipeline_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003",pipeline="metrics-kubernetes.state_persistentvolume-1.85.3"} 0
 		`,
 		},
 	})

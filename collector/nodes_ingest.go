@@ -24,6 +24,10 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 )
 
+var (
+	defaultIngestPipelineLabels = append(defaultNodeLabels, "pipeline")
+)
+
 func init() {
 	registerCollector("nodes_ingest", defaultDisabled, NewNodesIngest)
 }
@@ -33,6 +37,13 @@ type ingestTotalMetric struct {
 	Desc   *prometheus.Desc
 	Value  func(ingestStats NodeStatsIngestResponse) float64
 	Labels func(cluster string, node NodeStatsNodeResponse) []string
+}
+
+type ingestPipelineMetric struct {
+	Type   prometheus.ValueType
+	Desc   *prometheus.Desc
+	Value  func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64
+	Labels func(cluster string, node NodeStatsNodeResponse, pipeline string) []string
 }
 
 // fetchNodesIngestStats gets only the ingest section of the node stats.
@@ -51,17 +62,18 @@ func fetchNodesIngestStats(ctx context.Context, hc *http.Client, logger *slog.Lo
 	return nsr, err
 }
 
-// NodesIngest exposes node-wide ingest stats.
+// NodesIngest exposes node-wide and per-pipeline ingest stats.
 type NodesIngest struct {
 	logger *slog.Logger
 	hc     *http.Client
 	u      *url.URL
 	cfg    NodesConfig
 
-	totalMetrics []*ingestTotalMetric
+	totalMetrics    []*ingestTotalMetric
+	pipelineMetrics []*ingestPipelineMetric
 }
 
-// NewNodesIngest defines the node-wide ingest metrics.
+// NewNodesIngest defines the node-wide and per-pipeline ingest metrics.
 func NewNodesIngest(cfg collectorConfig) (Collector, error) {
 	return &NodesIngest{
 		logger: cfg.logger,
@@ -119,6 +131,92 @@ func NewNodesIngest(cfg collectorConfig) (Collector, error) {
 				Labels: defaultNodeLabelValues,
 			},
 		},
+		pipelineMetrics: []*ingestPipelineMetric{
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_pipeline", "count"),
+					"Documents processed by the ingest pipeline",
+					defaultIngestPipelineLabels, nil,
+				),
+				Value: func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64 {
+					return float64(ingestPipelineStats.Count)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline)
+				},
+			},
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_pipeline", "time_in_millis"),
+					"Cumulative time spent preprocessing documents in the ingest pipeline (ms)",
+					defaultIngestPipelineLabels, nil,
+				),
+				Value: func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64 {
+					return float64(ingestPipelineStats.TimeInMillis)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline)
+				},
+			},
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_pipeline", "failed"),
+					"Cumulative failed operations in the ingest pipeline",
+					defaultIngestPipelineLabels, nil,
+				),
+				Value: func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64 {
+					return float64(ingestPipelineStats.Failed)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline)
+				},
+			},
+			{
+				Type: prometheus.GaugeValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_pipeline", "current"),
+					"Documents actively being preprocessed by the ingest pipeline right now",
+					defaultIngestPipelineLabels, nil,
+				),
+				Value: func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64 {
+					return float64(ingestPipelineStats.Current)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline)
+				},
+			},
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_pipeline", "ingested_as_first_pipeline_bytes"),
+					"Bytes ingested by the pipeline when it was the first pipeline to process a document",
+					defaultIngestPipelineLabels, nil,
+				),
+				Value: func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64 {
+					return float64(ingestPipelineStats.IngestedAsFirstPipelineInBytes)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline)
+				},
+			},
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_pipeline", "produced_as_first_pipeline_bytes"),
+					"Bytes produced by the pipeline when it was the first pipeline to process a document",
+					defaultIngestPipelineLabels, nil,
+				),
+				Value: func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64 {
+					return float64(ingestPipelineStats.ProducedAsFirstPipelineInBytes)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline)
+				},
+			},
+		},
 	}, nil
 }
 
@@ -137,6 +235,17 @@ func (c *NodesIngest) Update(ctx context.Context, _ UpdateContext, ch chan<- pro
 				metric.Value(node.Ingest),
 				metric.Labels(resp.ClusterName, node)...,
 			)
+		}
+
+		for pipeline, pstats := range node.Ingest.Pipelines {
+			for _, metric := range c.pipelineMetrics {
+				ch <- prometheus.MustNewConstMetric(
+					metric.Desc,
+					metric.Type,
+					metric.Value(pstats),
+					metric.Labels(resp.ClusterName, node, pipeline)...,
+				)
+			}
 		}
 	}
 	return nil
