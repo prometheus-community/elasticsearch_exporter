@@ -303,14 +303,34 @@ type NodeStatsIngestResponse struct {
 type NodeStatsIngestPipelinesResponse struct {
 	NodeStatsIngestStats
 
-	IngestedAsFirstPipelineInBytes int64                              `json:"ingested_as_first_pipeline_in_bytes"`
-	ProducedAsFirstPipelineInBytes int64                              `json:"produced_as_first_pipeline_in_bytes"`
-	Processors                     []NodeStatsIngestProcessorResponse `json:"processors"`
+	IngestedAsFirstPipelineInBytes int64                                         `json:"ingested_as_first_pipeline_in_bytes"`
+	ProducedAsFirstPipelineInBytes int64                                         `json:"produced_as_first_pipeline_in_bytes"`
+	Processors                     []map[string]NodeStatsIngestProcessorResponse `json:"processors"`
 }
 
+// NodeStatsIngestProcessorResponse is a representation of ingest stats of a single processor within a pipeline.
+// Elasticsearch 6.x reports the stats object directly, newer versions nest it under "stats" next to the processor "type".
 type NodeStatsIngestProcessorResponse struct {
 	Type  string               `json:"type"`
 	Stats NodeStatsIngestStats `json:"stats"`
+}
+
+// UnmarshalJSON supports both the nested ({"type": ..., "stats": {...}}) and the legacy flat ({"count": ...}) formats.
+func (p *NodeStatsIngestProcessorResponse) UnmarshalJSON(data []byte) error {
+	var nested struct {
+		Type  string                `json:"type"`
+		Stats *NodeStatsIngestStats `json:"stats"`
+	}
+	if err := json.Unmarshal(data, &nested); err != nil {
+		return err
+	}
+	if nested.Stats != nil {
+		p.Type = nested.Type
+		p.Stats = *nested.Stats
+		return nil
+	}
+	p.Type = nested.Type
+	return json.Unmarshal(data, &p.Stats)
 }
 
 // NodeStatsOSResponse is a representation of a  operating system stats, load average, mem, swap

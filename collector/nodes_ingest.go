@@ -20,16 +20,19 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strings"
 
 	"github.com/prometheus/client_golang/prometheus"
 )
 
 var (
-	defaultIngestPipelineLabels = append(defaultNodeLabels, "pipeline")
+	defaultIngestPipelineLabels  = append(defaultNodeLabels, "pipeline")
+	defaultIngestProcessorLabels = append(defaultNodeLabels, "pipeline", "processor", "type")
 )
 
 func init() {
 	registerCollector("nodes_ingest", defaultDisabled, NewNodesIngest)
+	registerCollector("nodes_ingest_processors", defaultDisabled, NewNodesIngestProcessors)
 }
 
 type ingestTotalMetric struct {
@@ -44,6 +47,13 @@ type ingestPipelineMetric struct {
 	Desc   *prometheus.Desc
 	Value  func(ingestPipelineStats NodeStatsIngestPipelinesResponse) float64
 	Labels func(cluster string, node NodeStatsNodeResponse, pipeline string) []string
+}
+
+type ingestProcessorMetric struct {
+	Type   prometheus.ValueType
+	Desc   *prometheus.Desc
+	Value  func(ingestProcessorStats NodeStatsIngestStats) float64
+	Labels func(cluster string, node NodeStatsNodeResponse, pipeline, processor, processorType string) []string
 }
 
 // fetchNodesIngestStats gets only the ingest section of the node stats.
@@ -245,6 +255,117 @@ func (c *NodesIngest) Update(ctx context.Context, _ UpdateContext, ch chan<- pro
 					metric.Value(pstats),
 					metric.Labels(resp.ClusterName, node, pipeline)...,
 				)
+			}
+		}
+	}
+	return nil
+}
+
+// NodesIngestProcessors exposes per-processor ingest stats. It is separate
+// from NodesIngest because it has the highest series cardinality.
+type NodesIngestProcessors struct {
+	logger *slog.Logger
+	hc     *http.Client
+	u      *url.URL
+	cfg    NodesConfig
+
+	processorMetrics []*ingestProcessorMetric
+}
+
+// NewNodesIngestProcessors defines the per-processor ingest metrics.
+func NewNodesIngestProcessors(cfg collectorConfig) (Collector, error) {
+	return &NodesIngestProcessors{
+		logger: cfg.logger,
+		hc:     cfg.hc,
+		u:      cfg.u,
+		cfg:    cfg.nodes,
+
+		processorMetrics: []*ingestProcessorMetric{
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_processor", "count"),
+					"Documents processed by the ingest processor",
+					defaultIngestProcessorLabels, nil,
+				),
+				Value: func(ingestProcessorStats NodeStatsIngestStats) float64 {
+					return float64(ingestProcessorStats.Count)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline, processor, processorType string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline, processor, processorType)
+				},
+			},
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_processor", "time_in_millis"),
+					"Cumulative time spent preprocessing documents in the ingest processor (ms)",
+					defaultIngestProcessorLabels, nil,
+				),
+				Value: func(ingestProcessorStats NodeStatsIngestStats) float64 {
+					return float64(ingestProcessorStats.TimeInMillis)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline, processor, processorType string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline, processor, processorType)
+				},
+			},
+			{
+				Type: prometheus.CounterValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_processor", "failed"),
+					"Cumulative failed operations in the ingest processor",
+					defaultIngestProcessorLabels, nil,
+				),
+				Value: func(ingestProcessorStats NodeStatsIngestStats) float64 {
+					return float64(ingestProcessorStats.Failed)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline, processor, processorType string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline, processor, processorType)
+				},
+			},
+			{
+				Type: prometheus.GaugeValue,
+				Desc: prometheus.NewDesc(
+					prometheus.BuildFQName(namespace, "ingest_processor", "current"),
+					"Documents actively being preprocessed by the ingest processor right now",
+					defaultIngestProcessorLabels, nil,
+				),
+				Value: func(ingestProcessorStats NodeStatsIngestStats) float64 {
+					return float64(ingestProcessorStats.Current)
+				},
+				Labels: func(cluster string, node NodeStatsNodeResponse, pipeline, processor, processorType string) []string {
+					return append(defaultNodeLabelValues(cluster, node), pipeline, processor, processorType)
+				},
+			},
+		},
+	}, nil
+}
+
+// Update gets ingest processor metric values.
+func (c *NodesIngestProcessors) Update(ctx context.Context, _ UpdateContext, ch chan<- prometheus.Metric) error {
+	resp, err := fetchNodesIngestStats(ctx, c.hc, c.logger, c.u, c.cfg)
+	if err != nil {
+		return fmt.Errorf("failed to fetch and decode node ingest stats: %w", err)
+	}
+
+	for _, node := range resp.Nodes {
+		for pipeline, pstats := range node.Ingest.Pipelines {
+			for _, processors := range pstats.Processors {
+				for processor, procStats := range processors {
+					processorType := procStats.Type
+					if processorType == "" {
+						// Elasticsearch 6.x does not report the type, the name is "<type>[:<tag>]"
+						processorType, _, _ = strings.Cut(processor, ":")
+					}
+					for _, metric := range c.processorMetrics {
+						ch <- prometheus.MustNewConstMetric(
+							metric.Desc,
+							metric.Type,
+							metric.Value(procStats.Stats),
+							metric.Labels(resp.ClusterName, node, pipeline, processor, processorType)...,
+						)
+					}
+				}
 			}
 		}
 	}
