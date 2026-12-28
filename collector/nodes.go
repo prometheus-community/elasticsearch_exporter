@@ -46,14 +46,9 @@ func getRoles(node NodeStatsNodeResponse) map[string]bool {
 	}
 	// assumption: a 5.x node has at least one role, otherwise it's a 1.7 or 2.x node
 	if len(node.Roles) > 0 {
+		// The node has every role in this list, also the ones that are not in the map above.
 		for _, role := range node.Roles {
-			// set every absent role to false
-			if _, ok := roles[role]; !ok {
-				roles[role] = false
-			} else {
-				// if present in the roles field, set to true
-				roles[role] = true
-			}
+			roles[role] = true
 		}
 	} else {
 		for role, setting := range node.Attributes {
