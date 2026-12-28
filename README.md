@@ -80,6 +80,8 @@ elasticsearch_exporter --help
 | collector.nodes_hot_threads.nodes |          | Nodes to sample hot threads on, as an Elasticsearch node specification (e.g. `_local` for the node the exporter connects to). | _all |
 | collector.nodes_hot_threads.threads |        | Number of hot threads to report per node. | 3 |
 | collector.nodes_hot_threads.interval |       | Interval over which Elasticsearch samples thread CPU usage. Must be at least 1ms and shorter than `es.timeout`. | 500ms |
+| collector.nodes_ingest |                | If true, query `/_nodes/stats/ingest` and export node-wide and per-pipeline ingest stats. Use `es.all` and `es.node` to choose which nodes. | false |
+| collector.nodes_ingest_processors |      | If true, query `/_nodes/stats/ingest` and export per-processor ingest stats. Produces many series on clusters with many pipelines. Use `es.all` and `es.node` to choose which nodes. | false |
 | es.data_stream          |                       | If true, query state for Data Streams.                                                                                                                                                                                                                                                                                                                                                 | false |
 | es.timeout              | 1.0.2                 | Timeout for trying to get stats from Elasticsearch. (ex: 20s)                                                                                                                                                                                                                                                                                                                         | 5s |
 | es.ca                   | 1.0.2                 | Path to PEM file that contains trusted Certificate Authorities for the Elasticsearch connection.                                                                                                                                                                                                                                                                                      | |
@@ -121,6 +123,7 @@ collector.shards | not sure if `indices` or `cluster` `monitor` or both |
 collector.snapshots | `cluster:admin/snapshot/status` and `cluster:admin/repository/get` | [ES Forum Post](https://discuss.elastic.co/t/permissions-for-backup-user-with-x-pack/88057)
 collector.slm | `manage_slm`
 collector.nodes_hot_threads | `cluster` `monitor` |
+collector.nodes_ingest, collector.nodes_ingest_processors | `cluster` `monitor` |
 es.data_stream | `monitor` or `manage` (per index or `*`) |
 
 Further Information

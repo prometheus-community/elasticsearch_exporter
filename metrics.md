@@ -101,6 +101,20 @@
 | elasticsearch_indices_translog_size_in_bytes                         | counter    | 1           | Total translog size in bytes                                                                        |
 | elasticsearch_indices_warmer_time_seconds_total                      | counter    | 1           | Total warmer time in seconds                                                                        |
 | elasticsearch_indices_warmer_total                                   | counter    | 1           | Total warmer count                                                                                  |
+| elasticsearch_ingest_pipeline_count                                  | counter    | 1 per pipeline | Documents processed by the ingest pipeline. Requires `--collector.nodes_ingest`.                    |
+| elasticsearch_ingest_pipeline_current                                | gauge      | 1 per pipeline | Documents actively being preprocessed by the ingest pipeline right now                              |
+| elasticsearch_ingest_pipeline_failed                                 | counter    | 1 per pipeline | Cumulative failed operations in the ingest pipeline                                                 |
+| elasticsearch_ingest_pipeline_ingested_as_first_pipeline_bytes       | counter    | 1 per pipeline | Bytes ingested by the pipeline when it was the first pipeline to process a document                 |
+| elasticsearch_ingest_pipeline_produced_as_first_pipeline_bytes       | counter    | 1 per pipeline | Bytes produced by the pipeline when it was the first pipeline to process a document                 |
+| elasticsearch_ingest_pipeline_time_in_millis                         | counter    | 1 per pipeline | Cumulative time spent preprocessing documents in the ingest pipeline (ms)                           |
+| elasticsearch_ingest_processor_count                                 | counter    | 1 per processor | Documents processed by the ingest processor. Requires `--collector.nodes_ingest_processors`.        |
+| elasticsearch_ingest_processor_current                               | gauge      | 1 per processor | Documents actively being preprocessed by the ingest processor right now                             |
+| elasticsearch_ingest_processor_failed                                | counter    | 1 per processor | Cumulative failed operations in the ingest processor                                                |
+| elasticsearch_ingest_processor_time_in_millis                        | counter    | 1 per processor | Cumulative time spent preprocessing documents in the ingest processor (ms)                          |
+| elasticsearch_ingest_total_count                                     | counter    | 1           | Total documents processed over the node's lifetime. Requires `--collector.nodes_ingest`.            |
+| elasticsearch_ingest_total_current                                   | gauge      | 1           | Documents actively being preprocessed right now                                                     |
+| elasticsearch_ingest_total_failed                                    | counter    | 1           | Cumulative failed ingest operations                                                                 |
+| elasticsearch_ingest_total_time_in_millis                            | counter    | 1           | Cumulative time spent preprocessing documents (ms)                                                  |
 | elasticsearch_jvm_gc_collection_seconds_count                        | counter    | 2           | Count of JVM GC runs                                                                                |
 | elasticsearch_jvm_gc_collection_seconds_sum                          | counter    | 2           | GC run time in seconds                                                                              |
 | elasticsearch_jvm_memory_committed_bytes                             | gauge      | 2           | JVM memory currently committed by area                                                              |
