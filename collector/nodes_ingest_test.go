@@ -1,0 +1,211 @@
+// Copyright The Prometheus Authors
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package collector
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+	"github.com/prometheus/common/promslog"
+)
+
+type ingestTestCase struct {
+	name string
+	file string
+	want string
+}
+
+func runIngestCases(t *testing.T, factory factoryFunc, tests []ingestTestCase) {
+	t.Helper()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body, err := os.ReadFile(tt.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Write(body)
+			}))
+			defer ts.Close()
+
+			u, err := url.Parse(ts.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := newTestIngest(t, factory, u, true, "_local")
+			if err := testutil.CollectAndCompare(c, strings.NewReader(tt.want)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestNodesIngest(t *testing.T) {
+	runIngestCases(t, NewNodesIngest, []ingestTestCase{
+		{
+			name: "5.6.16",
+			file: "../fixtures/nodestats/5.6.16.json",
+			want: `
+			# HELP elasticsearch_ingest_total_count Total documents processed over the node's lifetime
+			# TYPE elasticsearch_ingest_total_count counter
+			elasticsearch_ingest_total_count{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="127.0.0.1",name="bVrN1Hx"} 0
+			# HELP elasticsearch_ingest_total_current Documents actively being preprocessed right now
+			# TYPE elasticsearch_ingest_total_current gauge
+			elasticsearch_ingest_total_current{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="127.0.0.1",name="bVrN1Hx"} 0
+			# HELP elasticsearch_ingest_total_failed Cumulative failed ingest operations
+			# TYPE elasticsearch_ingest_total_failed counter
+			elasticsearch_ingest_total_failed{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="127.0.0.1",name="bVrN1Hx"} 0
+			# HELP elasticsearch_ingest_total_time_in_millis Cumulative time spent preprocessing documents (ms)
+			# TYPE elasticsearch_ingest_total_time_in_millis counter
+			elasticsearch_ingest_total_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="127.0.0.1",name="bVrN1Hx"} 0
+		`,
+		},
+		{
+			name: "6.8.8",
+			file: "../fixtures/nodestats/6.8.8.json",
+			want: `
+			# HELP elasticsearch_ingest_total_count Total documents processed over the node's lifetime
+			# TYPE elasticsearch_ingest_total_count counter
+			elasticsearch_ingest_total_count{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui"} 0
+			# HELP elasticsearch_ingest_total_current Documents actively being preprocessed right now
+			# TYPE elasticsearch_ingest_total_current gauge
+			elasticsearch_ingest_total_current{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui"} 0
+			# HELP elasticsearch_ingest_total_failed Cumulative failed ingest operations
+			# TYPE elasticsearch_ingest_total_failed counter
+			elasticsearch_ingest_total_failed{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui"} 0
+			# HELP elasticsearch_ingest_total_time_in_millis Cumulative time spent preprocessing documents (ms)
+			# TYPE elasticsearch_ingest_total_time_in_millis counter
+			elasticsearch_ingest_total_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="9_P7yui"} 0
+		`,
+		},
+		{
+			name: "7.13.1",
+			file: "../fixtures/nodestats/7.13.1.json",
+			want: `
+			# HELP elasticsearch_ingest_total_count Total documents processed over the node's lifetime
+			# TYPE elasticsearch_ingest_total_count counter
+			elasticsearch_ingest_total_count{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb"} 0
+			# HELP elasticsearch_ingest_total_current Documents actively being preprocessed right now
+			# TYPE elasticsearch_ingest_total_current gauge
+			elasticsearch_ingest_total_current{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb"} 0
+			# HELP elasticsearch_ingest_total_failed Cumulative failed ingest operations
+			# TYPE elasticsearch_ingest_total_failed counter
+			elasticsearch_ingest_total_failed{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb"} 0
+			# HELP elasticsearch_ingest_total_time_in_millis Cumulative time spent preprocessing documents (ms)
+			# TYPE elasticsearch_ingest_total_time_in_millis counter
+			elasticsearch_ingest_total_time_in_millis{cluster="elasticsearch",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="172.17.0.2",name="aaf5a8a0bceb"} 0
+		`,
+		},
+		{
+			name: "9.4.10",
+			file: "../fixtures/nodestats/9.4.10.json",
+			want: `
+			# HELP elasticsearch_ingest_total_count Total documents processed over the node's lifetime
+			# TYPE elasticsearch_ingest_total_count counter
+			elasticsearch_ingest_total_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001"} 25891
+			elasticsearch_ingest_total_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002"} 23514
+			elasticsearch_ingest_total_count{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003"} 36026
+			# HELP elasticsearch_ingest_total_current Documents actively being preprocessed right now
+			# TYPE elasticsearch_ingest_total_current gauge
+			elasticsearch_ingest_total_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001"} 0
+			elasticsearch_ingest_total_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002"} 0
+			elasticsearch_ingest_total_current{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003"} 0
+			# HELP elasticsearch_ingest_total_failed Cumulative failed ingest operations
+			# TYPE elasticsearch_ingest_total_failed counter
+			elasticsearch_ingest_total_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001"} 0
+			elasticsearch_ingest_total_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002"} 0
+			elasticsearch_ingest_total_failed{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003"} 0
+			# HELP elasticsearch_ingest_total_time_in_millis Cumulative time spent preprocessing documents (ms)
+			# TYPE elasticsearch_ingest_total_time_in_millis counter
+			elasticsearch_ingest_total_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.11",name="instance-0000000001"} 234
+			elasticsearch_ingest_total_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.12",name="instance-0000000002"} 179
+			elasticsearch_ingest_total_time_in_millis{cluster="example-cluster",es_client_node="true",es_data_node="true",es_ingest_node="true",es_master_node="true",host="10.0.0.13",name="instance-0000000003"} 499
+		`,
+		},
+	})
+}
+
+func TestNodesIngestRequestPath(t *testing.T) {
+	tests := []struct {
+		name string
+		all  bool
+		node string
+		want string
+	}{
+		{"all nodes", true, "_local", "/_nodes/stats/ingest"},
+		{"local node", false, "_local", "/_nodes/_local/stats/ingest"},
+		{"named node", false, "foo", "/_nodes/foo/stats/ingest"},
+	}
+	fixture, err := os.ReadFile("../fixtures/nodestats/7.13.1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, factory := range map[string]factoryFunc{
+		"nodes_ingest": NewNodesIngest,
+	} {
+		for _, tt := range tests {
+			t.Run(name+"/"+tt.name, func(t *testing.T) {
+				var (
+					mu    sync.Mutex
+					paths []string
+				)
+				ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					mu.Lock()
+					paths = append(paths, r.URL.Path)
+					mu.Unlock()
+					w.Write(fixture)
+				}))
+				defer ts.Close()
+
+				u, err := url.Parse(ts.URL)
+				if err != nil {
+					t.Fatal(err)
+				}
+				c := newTestIngest(t, factory, u, tt.all, tt.node)
+				if n := testutil.CollectAndCount(c); n == 0 {
+					t.Fatal("expected metrics, got none")
+				}
+
+				mu.Lock()
+				defer mu.Unlock()
+				if len(paths) != 1 || paths[0] != tt.want {
+					t.Fatalf("requested paths %v, want [%s]", paths, tt.want)
+				}
+			})
+		}
+	}
+}
+
+func newTestIngest(t *testing.T, factory factoryFunc, u *url.URL, all bool, node string) prometheus.Collector {
+	t.Helper()
+
+	c, err := factory(collectorConfig{
+		logger: promslog.NewNopLogger(),
+		u:      u,
+		hc:     http.DefaultClient,
+		nodes:  NodesConfig{All: all, Node: node},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return wrapCollector{c}
+}
