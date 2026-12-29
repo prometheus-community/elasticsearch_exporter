@@ -84,14 +84,11 @@ func main() {
 		hotThreadsInterval = kingpin.Flag("collector.nodes_hot_threads.interval",
 			"Interval over which Elasticsearch samples thread CPU usage on each scrape. Must be shorter than es.timeout.").
 			Default("500ms").Duration()
-		esExportIndices = kingpin.Flag("es.indices",
-			"Export stats for indices in the cluster.").
-			Default("false").Bool()
-		esExportIndexAliases = kingpin.Flag("es.aliases",
-			"Export informational alias metrics (requires --es.indices or --es.shards to be enabled).").
+		indicesAliases = kingpin.Flag("collector.indices.aliases",
+			"Export informational alias metrics from the indices collector.").
 			Default("true").Bool()
-		esExportShards = kingpin.Flag("es.shards",
-			"Export stats for shards in the cluster (implies --es.indices).").
+		indicesShards = kingpin.Flag("collector.indices.shards",
+			"Export shard-level stats from the indices collector.").
 			Default("false").Bool()
 		esClusterInfoInterval = kingpin.Flag("es.clusterinfo.interval",
 			"Cluster info update interval for the cluster label").
@@ -229,6 +226,7 @@ func main() {
 			collector.WithClusterInfoProvider(infoRetriever),
 			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
 			collector.WithNodesConfig(collector.NodesConfig{All: *esAllNodes, Node: *esNode}),
+			collector.WithIndicesConfig(collector.IndicesConfig{Shards: *indicesShards, Aliases: *indicesAliases}),
 			collector.WithHotThreadsConfig(hotThreadsConfig),
 		)
 		if err != nil {
@@ -240,15 +238,6 @@ func main() {
 		// TODO(@sysadmind): Remove this when we have a better way to get the cluster name to down stream collectors.
 		// cluster info retriever
 		clusterInfoRetriever := clusterinfo.New(logger, httpClient, esURL, *esClusterInfoInterval)
-
-		if *esExportIndices || *esExportShards {
-			iC := collector.NewIndices(logger, httpClient, esURL, *esExportShards, *esExportIndexAliases)
-			prometheus.MustRegister(iC)
-			if registerErr := clusterInfoRetriever.RegisterConsumer(iC); registerErr != nil {
-				logger.Error("failed to register indices collector in cluster info")
-				os.Exit(1)
-			}
-		}
 
 		// start the cluster info retriever
 		switch runErr := clusterInfoRetriever.Run(ctx); runErr {
@@ -404,6 +393,7 @@ func main() {
 			collector.WithClusterInfoProvider(infoProvider),
 			collector.WithTasksConfig(collector.TasksConfig{Actions: *tasksActions}),
 			collector.WithNodesConfig(collector.NodesConfig{All: *esAllNodes, Node: *esNode}),
+			collector.WithIndicesConfig(collector.IndicesConfig{Shards: *indicesShards, Aliases: *indicesAliases}),
 			collector.WithHotThreadsConfig(hotThreadsConfig),
 		)
 		if err != nil {
@@ -411,11 +401,6 @@ func main() {
 			return
 		}
 		reg.MustRegister(exp)
-		// Basic additional collectors – reuse global CLI flags
-		if *esExportIndices || *esExportShards {
-			indicesC := collector.NewIndices(logger, probeClient, targetURL, *esExportShards, *esExportIndexAliases)
-			reg.MustRegister(indicesC)
-		}
 
 		promhttp.HandlerFor(reg, promhttp.HandlerOpts{}).ServeHTTP(w, r)
 	})

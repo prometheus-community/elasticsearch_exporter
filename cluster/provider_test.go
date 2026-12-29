@@ -15,11 +15,13 @@ package cluster
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -102,5 +104,129 @@ func TestInfoProvider_GetInfo(t *testing.T) {
 	}
 	if timesURLCalled != 2 {
 		t.Errorf("expected URL to be called only once, got %d", timesURLCalled)
+	}
+}
+
+// fakeRoot serves the root endpoint with a cluster name, or a 500 while failing.
+type fakeRoot struct {
+	mu          sync.Mutex
+	clusterName string
+	failing     bool
+	calls       int
+	release     chan struct{} // if set, requests block until it is closed
+}
+
+func (f *fakeRoot) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	f.mu.Lock()
+	f.calls++
+	name, failing, release := f.clusterName, f.failing, f.release
+	f.mu.Unlock()
+	if release != nil {
+		<-release
+	}
+	if failing {
+		http.Error(w, "unavailable", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"cluster_name": "` + name + `"}`))
+}
+
+func (f *fakeRoot) set(name string, failing bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.clusterName, f.failing = name, failing
+}
+
+func (f *fakeRoot) callCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
+}
+
+func newTestProvider(t *testing.T, f *fakeRoot, interval time.Duration) *InfoProvider {
+	t.Helper()
+	ts := httptest.NewServer(f)
+	t.Cleanup(ts.Close)
+	u, err := url.Parse(ts.URL)
+	if err != nil {
+		t.Fatalf("failed to parse test server URL: %v", err)
+	}
+	return NewInfoProvider(promslog.NewNopLogger(), ts.Client(), u, interval)
+}
+
+func TestInfoProvider_GetInfoServesStaleOnError(t *testing.T) {
+	const interval = 20 * time.Millisecond
+	f := &fakeRoot{failing: true}
+	i := newTestProvider(t, f, interval)
+	ctx := context.Background()
+
+	// No fetch has succeeded yet: the error is returned.
+	if got, err := i.GetInfo(ctx); err == nil {
+		t.Fatalf("GetInfo() = %v, want an error before any successful fetch", got)
+	}
+
+	f.set("cluster-a", false)
+	got, err := i.GetInfo(ctx)
+	if err != nil || got.ClusterName != "cluster-a" {
+		t.Fatalf("GetInfo() = %v, %v; want cluster-a, nil", got, err)
+	}
+
+	// The cache expires and the refresh fails: the last good name is served.
+	f.set("cluster-a", true)
+	time.Sleep(2 * interval)
+	for range 2 {
+		got, err = i.GetInfo(ctx)
+		if err != nil || got.ClusterName != "cluster-a" {
+			t.Fatalf("GetInfo() after failed refresh = %v, %v; want cluster-a, nil", got, err)
+		}
+	}
+	// A failed refresh is retried on the next call rather than cached.
+	if calls := f.callCount(); calls != 4 {
+		t.Errorf("root endpoint called %d times, want 4", calls)
+	}
+
+	// Once the endpoint recovers the new value replaces the stale one.
+	f.set("cluster-b", false)
+	got, err = i.GetInfo(ctx)
+	if err != nil || got.ClusterName != "cluster-b" {
+		t.Fatalf("GetInfo() after recovery = %v, %v; want cluster-b, nil", got, err)
+	}
+}
+
+func TestInfoProvider_GetInfoConcurrentCallersShareFetch(t *testing.T) {
+	f := &fakeRoot{clusterName: "cluster-a", release: make(chan struct{})}
+	i := newTestProvider(t, f, time.Minute)
+
+	const callers = 5
+	var wg sync.WaitGroup
+	errs := make(chan error, callers)
+	for range callers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			got, err := i.GetInfo(context.Background())
+			if err == nil && got.ClusterName != "cluster-a" {
+				err = fmt.Errorf("got cluster %q, want cluster-a", got.ClusterName)
+			}
+			errs <- err
+		}()
+	}
+	// Hold the first request until it has arrived, so the other callers
+	// queue on the lock or find the cache filled.
+	for f.callCount() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(10 * time.Millisecond)
+	close(f.release)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Error(err)
+		}
+	}
+	if calls := f.callCount(); calls != 1 {
+		t.Errorf("root endpoint called %d times, want 1", calls)
 	}
 }
