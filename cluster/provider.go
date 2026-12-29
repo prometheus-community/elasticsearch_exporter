@@ -30,15 +30,21 @@ type Info struct {
 	ClusterName string `json:"cluster_name"`
 }
 
+// InfoProvider fetches cluster info from the root endpoint and caches it for
+// interval. If a refresh fails after an earlier fetch succeeded, it keeps
+// serving the last good info so that labels such as cluster stay stable
+// while the root endpoint is briefly unavailable.
 type InfoProvider struct {
-	logger          *slog.Logger
-	client          *http.Client
-	url             *url.URL
-	interval        time.Duration
-	lastClusterInfo Info
-	lastError       error
-	cachedAt        time.Time    // Time when the last cluster info was fetched
-	mu              sync.RWMutex // Protects lastClusterInfo, lastError, and cachedAt
+	logger   *slog.Logger
+	client   *http.Client
+	url      *url.URL
+	interval time.Duration
+
+	mu              sync.RWMutex // Protects the fields below
+	lastClusterInfo Info         // Info from the last successful fetch
+	cachedAt        time.Time    // Time of the last successful fetch
+	lastError       error        // Error from the most recent fetch; nil if it succeeded
+	fetches         uint64       // Number of fetch attempts, so callers that waited on mu can reuse a fetch made meanwhile
 }
 
 // New creates a new Retriever.
@@ -51,29 +57,52 @@ func NewInfoProvider(logger *slog.Logger, client *http.Client, u *url.URL, inter
 	}
 }
 
+// fresh reports whether the cached info can be served without a refetch.
+// The caller must hold mu.
+func (i *InfoProvider) fresh() bool {
+	return !i.cachedAt.IsZero() && time.Since(i.cachedAt) < i.interval && i.lastClusterInfo.ClusterName != ""
+}
+
+// GetInfo returns the cluster info, fetching it when the cache is empty or
+// older than interval. When that fetch fails it returns the last good info,
+// if any, and an error only if no fetch has ever succeeded.
 func (i *InfoProvider) GetInfo(ctx context.Context) (Info, error) {
 	i.mu.RLock()
-	info := i.lastClusterInfo
-	err := i.lastError
-	cachedAt := i.cachedAt
-
+	info, fresh, fetches := i.lastClusterInfo, i.fresh(), i.fetches
 	i.mu.RUnlock()
-
-	// If the cached info is recent enough, return it.
-	if !cachedAt.IsZero() && time.Since(cachedAt) < i.interval {
-		if err != nil {
-			return Info{}, err
-		}
-
-		if info.ClusterName != "" {
-			return info, nil
-		}
+	if fresh {
+		return info, nil
 	}
 
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	// If we reach here, we need to fetch the cluster info. The cache is either empty or stale.
+	// Fetch only if no other caller fetched while we waited for the lock;
+	// otherwise use the result of that fetch.
+	if i.fetches == fetches {
+		i.fetches++
+		info, err := i.fetch(ctx)
+		i.lastError = err
+		if err == nil {
+			i.lastClusterInfo = info
+			i.cachedAt = time.Now()
+		}
+	}
+
+	if i.lastError == nil {
+		return i.lastClusterInfo, nil
+	}
+	if i.lastClusterInfo.ClusterName != "" {
+		i.logger.Warn("failed to refresh cluster info, serving last known value",
+			"err", i.lastError, "cluster", i.lastClusterInfo.ClusterName, "fetched_at", i.cachedAt)
+		return i.lastClusterInfo, nil
+	}
+	i.logger.Error("failed to fetch cluster info", "err", i.lastError)
+	return Info{}, i.lastError
+}
+
+// fetch requests the cluster info from the root endpoint.
+func (i *InfoProvider) fetch(ctx context.Context) (Info, error) {
 	u := *i.url
 	u.Path = path.Join(u.Path, "/")
 
@@ -84,33 +113,22 @@ func (i *InfoProvider) GetInfo(ctx context.Context) (Info, error) {
 
 	resp, err := i.client.Do(req)
 	if err != nil {
-		i.logger.Error("failed to fetch cluster info", "err", err)
 		return Info{}, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		err = fmt.Errorf("unexpected status code: %d", resp.StatusCode)
-		i.lastError = err
-		return Info{}, err
+		return Info{}, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
 	}
 
-	var infoResponse Info
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		i.lastError = err
 		return Info{}, err
 	}
 
-	if err := json.Unmarshal(body, &infoResponse); err != nil {
-		i.lastError = err
+	var info Info
+	if err := json.Unmarshal(body, &info); err != nil {
 		return Info{}, fmt.Errorf("failed to unmarshal cluster info: %w", err)
 	}
-
-	info = Info{ClusterName: infoResponse.ClusterName}
-	i.lastClusterInfo = info
-	i.lastError = nil
-	i.cachedAt = time.Now()
-
-	return info, nil
+	return Info{ClusterName: info.ClusterName}, nil
 }

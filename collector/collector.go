@@ -41,11 +41,12 @@ const (
 // collectorConfig is passed to every collector factory. Add a field here for a
 // new collector option instead of changing every factory signature.
 type collectorConfig struct {
-	logger *slog.Logger
-	u      *url.URL
-	hc     *http.Client
-	tasks  TasksConfig
-	nodes  NodesConfig
+	logger  *slog.Logger
+	u       *url.URL
+	hc      *http.Client
+	tasks   TasksConfig
+	nodes   NodesConfig
+	indices IndicesConfig
 
 	hotThreads HotThreadsConfig
 }
@@ -108,6 +109,7 @@ type ElasticsearchCollector struct {
 
 	tasksConfig      TasksConfig
 	nodesConfig      NodesConfig
+	indicesConfig    IndicesConfig
 	hotThreadsConfig HotThreadsConfig
 }
 
@@ -119,6 +121,7 @@ func NewElasticsearchCollector(logger *slog.Logger, filters []string, options ..
 		logger:           logger,
 		tasksConfig:      DefaultTasksConfig(),
 		nodesConfig:      DefaultNodesConfig(),
+		indicesConfig:    DefaultIndicesConfig(),
 		hotThreadsConfig: DefaultHotThreadsConfig(),
 	}
 	// Apply options to customize the collector
@@ -149,11 +152,12 @@ func NewElasticsearchCollector(logger *slog.Logger, filters []string, options ..
 			continue
 		}
 		collector, err := factories[key](collectorConfig{
-			logger: logger.With("collector", key),
-			u:      e.esURL,
-			hc:     e.httpClient,
-			tasks:  e.tasksConfig,
-			nodes:  e.nodesConfig,
+			logger:  logger.With("collector", key),
+			u:       e.esURL,
+			hc:      e.httpClient,
+			tasks:   e.tasksConfig,
+			nodes:   e.nodesConfig,
+			indices: e.indicesConfig,
 
 			hotThreads: e.hotThreadsConfig,
 		})
@@ -225,6 +229,27 @@ func DefaultNodesConfig() NodesConfig {
 func WithNodesConfig(c NodesConfig) Option {
 	return func(e *ElasticsearchCollector) error {
 		e.nodesConfig = c
+		return nil
+	}
+}
+
+// IndicesConfig holds the options for the indices collector.
+type IndicesConfig struct {
+	// Shards adds shard-level stats (level=shards).
+	Shards bool
+	// Aliases exports index aliases.
+	Aliases bool
+}
+
+// DefaultIndicesConfig returns the indices collector options used when
+// WithIndicesConfig is not passed.
+func DefaultIndicesConfig() IndicesConfig {
+	return IndicesConfig{}
+}
+
+func WithIndicesConfig(c IndicesConfig) Option {
+	return func(e *ElasticsearchCollector) error {
+		e.indicesConfig = c
 		return nil
 	}
 }
