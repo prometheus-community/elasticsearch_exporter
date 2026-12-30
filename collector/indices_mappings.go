@@ -85,23 +85,21 @@ func NewIndicesMappings(cfg collectorConfig) (Collector, error) {
 func countFieldsRecursive(properties IndexMappingProperties, fieldCounter float64) float64 {
 	// iterate over all properties
 	for _, property := range properties {
-		if property.Type != nil && *property.Type != "object" {
-			// property has a type set - counts as a field unless the value is object
-			// as the recursion below will handle counting that
-			fieldCounter++
+		// every property counts as one field, whether it is a leaf field,
+		// an object or a nested object
+		fieldCounter++
 
-			// iterate over all fields of that property
-			for _, field := range property.Fields {
-				// field has a type set - counts as a field
-				if field.Type != nil {
-					fieldCounter++
-				}
+		// iterate over all fields of that property
+		for _, field := range property.Fields {
+			// field has a type set - counts as a field
+			if field.Type != nil {
+				fieldCounter++
 			}
 		}
 
 		// count recursively in case the property has more properties
 		if property.Properties != nil {
-			fieldCounter = 1 + countFieldsRecursive(property.Properties, fieldCounter)
+			fieldCounter = countFieldsRecursive(property.Properties, fieldCounter)
 		}
 	}
 

@@ -93,6 +93,19 @@ elasticsearch_indices_mappings_stats_fields{index="twitter"} 2
 elasticsearch_indices_mappings_stats_fields{index="test-data-2023.01.20"} 40
 			`,
 		},
+		{
+			// A nested field is one mapper, like an object field, and an
+			// object without sub-properties (e.g. "enabled": false) still
+			// counts towards index.mapping.total_fields.limit.
+			name: "object-types",
+			file: "../fixtures/indices_mappings/object-types.json",
+			want: `
+# HELP elasticsearch_indices_mappings_stats_fields Current number fields within cluster.
+# TYPE elasticsearch_indices_mappings_stats_fields gauge
+elasticsearch_indices_mappings_stats_fields{index="disabled-object"} 1
+elasticsearch_indices_mappings_stats_fields{index="nested"} 3
+			`,
+		},
 	}
 
 	for _, tt := range tests {

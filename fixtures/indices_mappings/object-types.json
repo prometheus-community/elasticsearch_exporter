@@ -1,0 +1,29 @@
+{
+  "nested": {
+    "mappings": {
+      "properties": {
+        "user": {
+          "type": "nested",
+          "properties": {
+            "first": {
+              "type": "keyword"
+            },
+            "last": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  "disabled-object": {
+    "mappings": {
+      "properties": {
+        "session": {
+          "type": "object",
+          "enabled": false
+        }
+      }
+    }
+  }
+}
