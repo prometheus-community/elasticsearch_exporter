@@ -31,6 +31,7 @@ type NodeStatsNodeResponse struct {
 	Roles            []string                                     `json:"roles"`
 	Attributes       map[string]string                            `json:"attributes"`
 	Indices          NodeStatsIndicesResponse                     `json:"indices"`
+	Ingest           NodeStatsIngestResponse                      `json:"ingest"`
 	OS               NodeStatsOSResponse                          `json:"os"`
 	Network          NodeStatsNetworkResponse                     `json:"network"`
 	FS               NodeStatsFSResponse                          `json:"fs"`
@@ -282,6 +283,54 @@ type NodeStatsIndicesCacheResponse struct {
 	HitCount   int64 `json:"hit_count"`
 	MissCount  int64 `json:"miss_count"`
 	TotalCount int64 `json:"total_count"`
+}
+
+// NodeStatsIngestStats is a common representation of ingest pipelines stats (number of pipelines, processors, and total time spent processing documents)
+type NodeStatsIngestStats struct {
+	Count        int64 `json:"count"`
+	TimeInMillis int64 `json:"time_in_millis"`
+	Current      int64 `json:"current"`
+	Failed       int64 `json:"failed"`
+}
+
+// NodeStatsIngestResponse is a representation of ingest pipelines stats per node and per pipeline (number of pipelines, processors, and total time spent processing documents)
+type NodeStatsIngestResponse struct {
+	Total     NodeStatsIngestStats                        `json:"total"`
+	Pipelines map[string]NodeStatsIngestPipelinesResponse `json:"pipelines"`
+}
+
+// NodeStatsIngestPipelinesResponse is a representation of ingest pipelines stats per pipeline (number of pipelines, processors, and total time spent processing documents)
+type NodeStatsIngestPipelinesResponse struct {
+	NodeStatsIngestStats
+
+	IngestedAsFirstPipelineInBytes int64                                         `json:"ingested_as_first_pipeline_in_bytes"`
+	ProducedAsFirstPipelineInBytes int64                                         `json:"produced_as_first_pipeline_in_bytes"`
+	Processors                     []map[string]NodeStatsIngestProcessorResponse `json:"processors"`
+}
+
+// NodeStatsIngestProcessorResponse is a representation of ingest stats of a single processor within a pipeline.
+// Elasticsearch 6.x reports the stats object directly, newer versions nest it under "stats" next to the processor "type".
+type NodeStatsIngestProcessorResponse struct {
+	Type  string               `json:"type"`
+	Stats NodeStatsIngestStats `json:"stats"`
+}
+
+// UnmarshalJSON supports both the nested ({"type": ..., "stats": {...}}) and the legacy flat ({"count": ...}) formats.
+func (p *NodeStatsIngestProcessorResponse) UnmarshalJSON(data []byte) error {
+	var nested struct {
+		Type  string                `json:"type"`
+		Stats *NodeStatsIngestStats `json:"stats"`
+	}
+	if err := json.Unmarshal(data, &nested); err != nil {
+		return err
+	}
+	if nested.Stats != nil {
+		p.Type = nested.Type
+		p.Stats = *nested.Stats
+		return nil
+	}
+	p.Type = nested.Type
+	return json.Unmarshal(data, &p.Stats)
 }
 
 // NodeStatsOSResponse is a representation of a  operating system stats, load average, mem, swap

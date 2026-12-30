@@ -10,6 +10,8 @@
 
 ### Changelog
 
+* [FEATURE] Add node-wide and per-pipeline ingest metrics (`elasticsearch_ingest_total_*`, `elasticsearch_ingest_pipeline_*`), enabled with `--collector.nodes_ingest` #XXXX
+* [FEATURE] Add per-processor ingest metrics (`elasticsearch_ingest_processor_*`), enabled with `--collector.nodes_ingest_processors` #XXXX
 * [BUGFIX] `elasticsearch_node_shards_total` always reported `cluster="unknown_cluster"` in /probe mode #1268
 
 ## 1.11.0 / 2026-07-02
