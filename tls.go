@@ -16,11 +16,11 @@ package main
 import (
 	"crypto/tls"
 	"crypto/x509"
-	"log"
+	"fmt"
 	"os"
 )
 
-func createTLSConfig(pemFile, pemCertFile, pemPrivateKeyFile string, insecureSkipVerify bool) *tls.Config {
+func createTLSConfig(pemFile, pemCertFile, pemPrivateKeyFile string, insecureSkipVerify bool) (*tls.Config, error) {
 	tlsConfig := tls.Config{}
 	if insecureSkipVerify {
 		// pem settings are irrelevant if we're skipping verification anyway
@@ -29,8 +29,7 @@ func createTLSConfig(pemFile, pemCertFile, pemPrivateKeyFile string, insecureSki
 	if len(pemFile) > 0 {
 		rootCerts, err := loadCertificatesFrom(pemFile)
 		if err != nil {
-			log.Fatalf("Couldn't load root certificate from %s. Got %s.", pemFile, err)
-			return nil
+			return nil, fmt.Errorf("couldn't load root certificate from %s: %w", pemFile, err)
 		}
 		tlsConfig.RootCAs = rootCerts
 	}
@@ -38,8 +37,7 @@ func createTLSConfig(pemFile, pemCertFile, pemPrivateKeyFile string, insecureSki
 		// Load files once to catch configuration error early.
 		_, err := loadPrivateKeyFrom(pemCertFile, pemPrivateKeyFile)
 		if err != nil {
-			log.Fatalf("Couldn't setup client authentication. Got %s.", err)
-			return nil
+			return nil, fmt.Errorf("couldn't setup client authentication: %w", err)
 		}
 		// Define a function to load certificate and key lazily at TLS handshake to
 		// ensure that the latest files are used in case they have been rotated.
@@ -47,7 +45,7 @@ func createTLSConfig(pemFile, pemCertFile, pemPrivateKeyFile string, insecureSki
 			return loadPrivateKeyFrom(pemCertFile, pemPrivateKeyFile)
 		}
 	}
-	return &tlsConfig
+	return &tlsConfig, nil
 }
 
 func loadCertificatesFrom(pemFile string) (*x509.CertPool, error) {
