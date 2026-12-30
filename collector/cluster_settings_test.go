@@ -15,6 +15,7 @@ package collector
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -341,6 +342,56 @@ elasticsearch_clustersettings_allocation_threshold_enabled 0
 			}
 
 			if err := testutil.CollectAndCompare(wrapCollector{c}, strings.NewReader(tt.want)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestClusterSettingsMaxShardsPerNodeVersion(t *testing.T) {
+	// Elasticsearch < 7.9 ignores cluster.max_shards_per_node set in
+	// elasticsearch.yml when it enforces the shard limit, even though the value
+	// is reported under "defaults".
+	tests := []struct {
+		name    string
+		file    string
+		version string
+		want    float64
+	}{
+		{name: "yml value ignored before 7.9", file: "../fixtures/settings-yml-clustermaxshardspernode-7.8.1.json", version: "7.8.1", want: 1000},
+		{name: "yml value used from 7.9", file: "../fixtures/settings-yml-clustermaxshardspernode-7.8.1.json", version: "7.9.0", want: 2000},
+		{name: "yml value used when version unknown", file: "../fixtures/settings-yml-clustermaxshardspernode-7.8.1.json", version: "", want: 2000},
+		{name: "persistent value used before 7.9", file: "../fixtures/settings-persistent-clustermaxshardspernode-7.8.1.json", version: "7.8.1", want: 3000},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body, err := os.ReadFile(tt.file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Write(body)
+			}))
+			defer ts.Close()
+
+			u, err := url.Parse(ts.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := NewClusterSettings(collectorConfig{logger: promslog.NewNopLogger(), u: u, hc: ts.Client()})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			want := fmt.Sprintf(`
+# HELP elasticsearch_clustersettings_stats_max_shards_per_node Current maximum number of shards per node setting.
+# TYPE elasticsearch_clustersettings_stats_max_shards_per_node gauge
+elasticsearch_clustersettings_stats_max_shards_per_node %v
+`, tt.want)
+			uc := &mockUpdateContext{version: tt.version}
+			if err := testutil.CollectAndCompare(wrapCollectorWithContext{c, uc}, strings.NewReader(want),
+				"elasticsearch_clustersettings_stats_max_shards_per_node"); err != nil {
 				t.Error(err)
 			}
 		})

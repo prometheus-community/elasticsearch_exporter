@@ -52,13 +52,14 @@ func (w wrapCollectorWithContext) Collect(ch chan<- prometheus.Metric) {
 	w.c.Update(context.Background(), w.uc, ch)
 }
 
-// mockUpdateContext returns clusterName and err from GetClusterInfo. The zero
+// mockUpdateContext returns clusterName, version and err from GetClusterInfo. The zero
 // value returns an empty cluster.Info and no error.
 type mockUpdateContext struct {
 	clusterName string
+	version     string
 	err         error
 }
 
 func (m *mockUpdateContext) GetClusterInfo(_ context.Context) (cluster.Info, error) {
-	return cluster.Info{ClusterName: m.clusterName}, m.err
+	return cluster.Info{ClusterName: m.clusterName, Version: cluster.VersionInfo{Number: m.version}}, m.err
 }

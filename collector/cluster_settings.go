@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/blang/semver/v4"
 	"github.com/imdario/mergo"
 	"github.com/prometheus/client_golang/prometheus"
 )
@@ -193,7 +194,17 @@ func (c *ClusterSettingsCollector) Update(ctx context.Context, uc UpdateContext,
 	}
 
 	// Max shards per node
-	if maxShardsPerNodeString, ok := merged.Cluster.MaxShardsPerNode.(string); ok {
+	maxShardsPerNodeValue := merged.Cluster.MaxShardsPerNode
+	if ignoreDefaultMaxShardsPerNode(ctx, uc) &&
+		!isString(data.Persistent.Cluster.MaxShardsPerNode) &&
+		!isString(data.Transient.Cluster.MaxShardsPerNode) {
+		// Elasticsearch < 7.9 reads cluster.max_shards_per_node only from the
+		// cluster state (persistent and transient settings) when it enforces the
+		// shard limit. A value in elasticsearch.yml shows up under "defaults" but
+		// is ignored, so the effective limit is the built-in default.
+		maxShardsPerNodeValue = defaultMaxShardsPerNode
+	}
+	if maxShardsPerNodeString, ok := maxShardsPerNodeValue.(string); ok {
 		maxShardsPerNode, err := strconv.ParseInt(maxShardsPerNodeString, 10, 64)
 		if err == nil {
 			ch <- prometheus.MustNewConstMetric(
@@ -319,6 +330,37 @@ func (c *ClusterSettingsCollector) Update(ctx context.Context, uc UpdateContext,
 	}
 
 	return nil
+}
+
+// defaultMaxShardsPerNode is the built-in default of cluster.max_shards_per_node.
+const defaultMaxShardsPerNode = "1000"
+
+// shardLimitReadsNodeSettings is the first version where the shard limit
+// validator reads cluster.max_shards_per_node from node settings
+// (elasticsearch.yml) as well as from the cluster state.
+var shardLimitReadsNodeSettings = semver.MustParse("7.9.0")
+
+// ignoreDefaultMaxShardsPerNode reports whether the cluster runs a version that
+// ignores a cluster.max_shards_per_node value set in elasticsearch.yml. It
+// returns false when the version is unknown.
+func ignoreDefaultMaxShardsPerNode(ctx context.Context, uc UpdateContext) bool {
+	if uc == nil {
+		return false
+	}
+	info, err := uc.GetClusterInfo(ctx)
+	if err != nil || info.Version.Number == "" {
+		return false
+	}
+	v, err := semver.ParseTolerant(info.Version.Number)
+	if err != nil {
+		return false
+	}
+	return v.LT(shardLimitReadsNodeSettings)
+}
+
+func isString(v interface{}) bool {
+	_, ok := v.(string)
+	return ok
 }
 
 func parseWatermarkValue(value interface{}) (string, error) {
