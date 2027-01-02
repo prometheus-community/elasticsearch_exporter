@@ -19,6 +19,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -48,6 +49,32 @@ func TestIsDataNode(t *testing.T) {
 			node := NodeStatsNodeResponse{Roles: tt.roles}
 			if got := isDataNode(getRoles(node)); got != tt.want {
 				t.Errorf("isDataNode(getRoles(%v)) = %v, want %v", tt.roles, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGetRoles(t *testing.T) {
+	tests := []struct {
+		name  string
+		roles []string
+		want  []string
+	}{
+		{"known roles", []string{"data_hot", "ingest"}, []string{"data_hot", "ingest"}},
+		{"Elasticsearch voting-only node", []string{"master", "voting_only"}, []string{"master", "voting_only"}},
+		{"OpenSearch cluster manager", []string{"cluster_manager"}, []string{"cluster_manager"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			for role, enabled := range getRoles(NodeStatsNodeResponse{Roles: tt.roles}) {
+				if enabled {
+					got = append(got, role)
+				}
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("enabled roles for %v = %v, want %v", tt.roles, got, tt.want)
 			}
 		})
 	}
