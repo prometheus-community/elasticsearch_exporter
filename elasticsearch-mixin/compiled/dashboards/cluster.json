@@ -639,7 +639,7 @@
                      "type": "prometheus",
                      "uid": "$datasource"
                   },
-                  "expr": "rate(\n  elasticsearch_transport_rx_size_bytes_total{cluster=~\"$cluster\"}[$__rate_interval]\n)\n",
+                  "expr": "rate(\n  elasticsearch_transport_tx_size_bytes_total{cluster=~\"$cluster\"}[$__rate_interval]\n)\n",
                   "legendFormat": "{{name}} TX"
                },
                {
@@ -647,7 +647,7 @@
                      "type": "prometheus",
                      "uid": "$datasource"
                   },
-                  "expr": "rate(\n  elasticsearch_transport_tx_size_bytes_total{cluster=~\"$cluster\"}[$__rate_interval]\n)\n",
+                  "expr": "rate(\n  elasticsearch_transport_rx_size_bytes_total{cluster=~\"$cluster\"}[$__rate_interval]\n)\n",
                   "legendFormat": "{{name}} RX"
                }
             ],
