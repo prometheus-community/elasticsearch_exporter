@@ -52,6 +52,11 @@ func NewAWSSigningTransport(transport http.RoundTripper, region string, roleArn 
 		log.Error("failed to load aws default config", "err", err)
 		return nil, err
 	}
+	// When no region was given, sign with the one resolved from the
+	// environment or shared config, not an empty one.
+	if region == "" {
+		region = cfg.Region
+	}
 
 	if roleArn != "" {
 		cfg.Credentials = stscreds.NewAssumeRoleProvider(sts.NewFromConfig(cfg), roleArn)
